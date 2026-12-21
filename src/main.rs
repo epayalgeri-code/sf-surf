@@ -4,9 +4,9 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>) }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String }
-const PANELS: &[&str] = &["sec","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
+const PANELS: &[&str] = &["sec","perm","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
 fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
@@ -350,6 +350,130 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
         })), &mut token);
     }
 }
+
+// ---- درع: الأذونات (0.1.20) ----
+// الرفض افتراضياً. كاميرا/ميكروفون/موقع/حافظة/ملفات...: نسقسيو المستخدم
+// (مرة وحدة برك / دايماً / رفض) عبر Deferral تاع WebView2، والطلب يبقى
+// معلّق حتى يجاوب. الإشعارات مطفية افتراضياً بلا سؤال (إساءة معروفة)،
+// والمستخدم يقدر يسمح لموقع من صفحة الأذونات. القرارات المحفوظة عندنا
+// في permissions.txt على الجهاز فقط؛ SavesInProfile=false دايماً باش
+// تبقى قائمتنا هي المرجع الوحيد وتقدر تلغي في أي وقت.
+const PERM_KINDS: &[&str] = &["camera","microphone","geolocation","notifications","clipboard","file","sensors","midi","fonts","window","downloads"];
+struct PendingPerm { host: String, kind: String,
+    args: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PermissionRequestedEventArgs,
+    deferral: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral }
+struct PermState { rules: std::collections::HashMap<(String, String), bool>,
+    pending: std::collections::HashMap<u64, PendingPerm>,
+    queue: std::collections::VecDeque<u64>, showing: Option<u64>, next: u64 }
+type SharedPerm = std::sync::Arc<std::sync::Mutex<PermState>>;
+fn perm_kind_name(k: webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    match k {
+        COREWEBVIEW2_PERMISSION_KIND_CAMERA => Some("camera"),
+        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => Some("microphone"),
+        COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => Some("geolocation"),
+        COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS => Some("notifications"),
+        COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ => Some("clipboard"),
+        COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE => Some("file"),
+        COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS => Some("sensors"),
+        COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES => Some("midi"),
+        COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS => Some("fonts"),
+        COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT => Some("window"),
+        COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS => Some("downloads"),
+        _ => None, // autoplay/unknown: سلوك WebView2 الافتراضي، بلا إزعاج
+    }
+}
+fn perm_apply(args: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PermissionRequestedEventArgs, allow: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows_core::Interface;
+    unsafe {
+        if let Ok(a3) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
+            let _ = a3.SetSavesInProfile(false);
+        }
+        let _ = args.SetState(if allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY });
+    }
+}
+fn attach_permissions(view: &WebView, proxy: &EventLoopProxy<Ev>, perm: SharedPerm) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, PermissionRequestedEventHandler, take_pwstr};
+    use windows_core::PWSTR;
+    use wry::WebViewExtWindows;
+    let wv = view.webview(); let p = proxy.clone();
+    unsafe {
+        let mut token = Default::default();
+        let _ = wv.add_PermissionRequested(&PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+            if args.PermissionKind(&mut kind).is_err() { return Ok(()); }
+            let Some(kind) = perm_kind_name(kind) else { return Ok(()) };
+            let uri = { let mut u = PWSTR::null();
+                if args.Uri(&mut u).is_err() { String::new() } else { take_pwstr(u) } };
+            let host = host_of(&uri);
+            if host.is_empty() || !(uri.starts_with("https://") || uri.starts_with("http://")) {
+                perm_apply(&args, false); return Ok(());
+            }
+            // قرار فوري: قاعدة محفوظة، ولا إشعارات (مطفية افتراضياً).
+            let mut ask: Option<u64> = None;
+            let decision: Option<bool> = {
+                let mut st = perm.lock().unwrap();
+                if let Some(&allow) = st.rules.get(&(host.clone(), kind.to_string())) { Some(allow) }
+                else if kind == "notifications" {
+                    st.rules.insert((host.clone(), kind.to_string()), false);
+                    let _ = p.send_event(Ev::PermSaved);
+                    Some(false)
+                } else { None }
+            };
+            if let Some(allow) = decision { perm_apply(&args, allow); return Ok(()); }
+            // نسقسيو المستخدم: الطلب يبقى معلّق بالـ Deferral حتى يجاوب.
+            match args.GetDeferral() {
+                Ok(deferral) => {
+                    let mut st = perm.lock().unwrap();
+                    let id = st.next; st.next += 1;
+                    st.pending.insert(id, PendingPerm { host: host.clone(), kind: kind.to_string(), args: args.clone(), deferral });
+                    st.queue.push_back(id);
+                    if st.showing.is_none() { st.showing = Some(id); ask = Some(id); }
+                }
+                Err(_) => { perm_apply(&args, false); return Ok(()); }
+            }
+            if let Some(id) = ask { let _ = p.send_event(Ev::Perm(id, host, kind.to_string())); }
+            Ok(())
+        })), &mut token);
+    }
+}
+fn save_perm(perm: &SharedPerm, dir: &std::path::Path, file: &std::path::Path) {
+    let body = { let st = perm.lock().unwrap();
+        let mut v: Vec<String> = st.rules.iter()
+            .map(|((h, k), a)| format!("{h}|{k}|{}", if *a { "allow" } else { "deny" })).collect();
+        v.sort(); v.join("\n") };
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(file, body);
+}
+fn perm_list_js(perm: &SharedPerm) -> String {
+    let list: Vec<serde_json::Value> = { let st = perm.lock().unwrap();
+        let mut v: Vec<((String, String), bool)> = st.rules.iter().map(|(k, a)| (k.clone(), *a)).collect();
+        v.sort();
+        v.into_iter().map(|((h, k), a)| json!({"host": h, "kind": k, "allow": a})).collect() };
+    format!("setPerms({})", json!(list))
+}
+// بعد جواب المستخدم: نكملو الطلب المعلّق ونعرضو اللي بعده في الصف.
+fn perm_finish(perm: &SharedPerm, ui: &WebView) {
+    let next = { let mut st = perm.lock().unwrap();
+        st.showing = None;
+        loop {
+            match st.queue.pop_front() {
+                Some(id) if st.pending.contains_key(&id) => {
+                    st.showing = Some(id);
+                    let pp = &st.pending[&id];
+                    break Some((id, pp.host.clone(), pp.kind.clone()));
+                }
+                Some(_) => continue,
+                None => break None,
+            }
+        } };
+    match next {
+        Some((id, host, kind)) => { let _ = ui.evaluate_script(&format!("permShow({id},{},{})", json!(host), json!(kind))); }
+        None => { let _ = ui.evaluate_script("permHide()"); }
+    }
+}
 fn save_ad(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
     let body = { let st = ad.lock().unwrap();
         format!("{}\n{}", if st.on { "on" } else { "off" }, st.white.iter().cloned().collect::<Vec<_>>().join("\n")) };
@@ -415,7 +539,7 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
@@ -453,7 +577,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if is_settings { builder.with_html(html(SETTINGS)) }
         else if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); apply_color_scheme(&view, dark);
+    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); if !is_settings { attach_permissions(&view, p, perm); } apply_color_scheme(&view, dark);
     Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into() })
 }
 
@@ -733,6 +857,17 @@ fn main() {
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
         count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
         ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved }));
+    let perm_file = dir.join("permissions.txt");
+    let mut perm_rules: std::collections::HashMap<(String, String), bool> = std::collections::HashMap::new();
+    for line in std::fs::read_to_string(&perm_file).unwrap_or_default().lines() {
+        let f: Vec<&str> = line.split('|').collect();
+        if f.len() == 3 && PERM_KINDS.contains(&f[1]) && !f[0].is_empty() {
+            perm_rules.insert((f[0].to_string(), f[1].to_string()), f[2] == "allow");
+        }
+    }
+    let perm: SharedPerm = std::sync::Arc::new(std::sync::Mutex::new(PermState {
+        rules: perm_rules, pending: std::collections::HashMap::new(),
+        queue: std::collections::VecDeque::new(), showing: None, next: 1 }));
     let theme_file = dir.join("theme.txt");
     let mut dark = std::fs::read_to_string(&theme_file).map(|v| v.trim() == "dark").unwrap_or(false);
     let restore_file = dir.join("restore.txt");
@@ -792,6 +927,9 @@ fn main() {
         let mut open: Option<String> = None;
         match event {
             Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == w.id() => {
+                { let mut st = perm.lock().unwrap();
+                  for (_, pp) in st.pending.drain() { perm_apply(&pp.args, false);
+                      unsafe { let _ = pp.deferral.Complete(); } } }
                 save_session(&tabs, active, &dir, &session_file, restore_on);
                 if ad.lock().unwrap().ck_clear_close { clear_cookies(&ui); }
                 *flow = ControlFlow::Exit; return; }
@@ -864,6 +1002,11 @@ fn main() {
                     let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default());
                 }
             }
+            Event::UserEvent(Ev::Perm(id, host, kind)) => {
+                let _ = ui.evaluate_script(&format!("permShow({id},{},{})", json!(host), json!(kind)));
+                return; }
+            Event::UserEvent(Ev::PermSaved) => { save_perm(&perm, &dir, &perm_file);
+                panel_js(&tabs, &popup, &perm_list_js(&perm)); return; }
             Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                 panel_js(&tabs, &popup, &js); return; }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
@@ -1091,6 +1234,41 @@ fn main() {
                             { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                                 panel_js(&tabs, &popup, &format!("{js};adReported({added})")); }
                         } }
+                    "permanswer" => {
+                        let mut it = arg.split('|');
+                        let id: u64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                        let ans = it.next().unwrap_or("deny");
+                        let pp = { let mut st = perm.lock().unwrap(); st.pending.remove(&id) };
+                        if let Some(pp) = pp {
+                            let allow = ans == "once" || ans == "always";
+                            if ans == "always" || ans == "deny" {
+                                perm.lock().unwrap().rules.insert((pp.host.clone(), pp.kind.clone()), allow);
+                                save_perm(&perm, &dir, &perm_file);
+                                panel_js(&tabs, &popup, &perm_list_js(&perm));
+                            }
+                            perm_apply(&pp.args, allow);
+                            unsafe { let _ = pp.deferral.Complete(); }
+                        }
+                        perm_finish(&perm, &ui);
+                    }
+                    "permget" => { panel_js(&tabs, &popup, &perm_list_js(&perm)); }
+                    "permset" => {
+                        let f: Vec<&str> = arg.split('|').collect();
+                        if f.len() == 3 && PERM_KINDS.contains(&f[1])
+                            && !f[0].is_empty() && f[0].len() <= 120
+                            && f[0].chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+                            { let mut st = perm.lock().unwrap();
+                              match f[2] { "allow" => { st.rules.insert((f[0].into(), f[1].into()), true); }
+                                           "deny" => { st.rules.insert((f[0].into(), f[1].into()), false); }
+                                           "del" => { st.rules.remove(&(f[0].to_string(), f[1].to_string())); }
+                                           _ => {} } }
+                            save_perm(&perm, &dir, &perm_file);
+                        }
+                        panel_js(&tabs, &popup, &perm_list_js(&perm));
+                    }
+                    "permclear" => { perm.lock().unwrap().rules.clear();
+                        save_perm(&perm, &dir, &perm_file);
+                        panel_js(&tabs, &popup, &perm_list_js(&perm)); }
                     "histget" => { panel_js(&tabs, &popup, &format!("setHistory({})", json!(history))); }
                     "histdel" => { let ts: u64 = arg.parse().unwrap_or(0); history.retain(|h| h["ts"].as_u64() != Some(ts));
                         let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default()); }
@@ -1223,7 +1401,7 @@ fn main() {
             let mut opens = vec![u];
             if restoring { opens.extend(restore_urls.drain(..)); }
             let first_new = tabs.len();
-            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark) {
+            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark, perm.clone()) {
                 if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }

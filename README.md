@@ -15,6 +15,17 @@ browsers, without ads, tracking, or selling user data — ever.
 
 ## Features today / المزايا الحالية
 
+- **Permissions — الأذونات** (⋮ menu + Settings → Permissions, key icon,
+  7 languages): deny by default. When a site asks for camera, microphone,
+  location, clipboard (or files/sensors/MIDI/fonts/window/downloads),
+  SF Surf asks you first: **once only / always / deny** — the request
+  waits for your answer. Notifications are off by default with no prompt;
+  you can allow a site from the Permissions list. Decisions are stored
+  only on your device (`permissions.txt`), never in the WebView2 profile,
+  and can be revoked or cleared anytime. **الأذونات**: الرفض افتراضياً؛
+  كي موقع يطلب الكاميرا/الميكروفون/الموقع/الحافظة نسقسيوك: مرة وحدة
+  برك، دايماً، ولا رفض. الإشعارات مطفية افتراضياً، وكلش على جهازك فقط.
+
 - **Human rest reminder — راحة الإنسان** (Settings → Appearance, leaf
   icon, 7 languages): after long continuous use (default 4 hours) SF Surf
   gently says you have used the computer a lot and it is time to rest a

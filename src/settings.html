@@ -49,6 +49,7 @@ html.dark a{color:#4ade9e}
 </style>
 <div class="wrap"><header><svg width="104" height="52" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><div><h1>SF <i style="color:#d2203a;font-style:normal">Surf</i></h1><div class="sub" id="sTitle"></div></div></header>
 <nav><button class="navb" data-p="sec"><span data-icon="shield" data-size="17"></span> <span data-k="sec"></span></button>
+<button class="navb" data-p="perm"><span data-icon="key" data-size="17"></span> <span data-k="perm"></span></button>
 <button class="navb" data-p="lite"><span data-icon="feather" data-size="17"></span> <span data-k="lite"></span></button>
 <button class="navb" data-p="bot"><span data-icon="bot" data-size="17"></span> <span data-k="bot"></span></button>
 <button class="navb" data-p="open"><span data-icon="info" data-size="17"></span> <span data-k="open"></span></button>
@@ -75,6 +76,7 @@ get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <p><b id="ckstripped">0</b> <span id="ckstrippedT"></span></p>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="cktoggle3p"></button><button class="chip" id="cktoggleclose"></button><button class="chip" id="ckwhite"></button><button class="big" id="ckclear"></button></div>
 <p id="ckmsg"></p><p id="ckwhitelist" style="line-height:1.7"></p><small>${T.ckLimit}</small></div></div>`},
+get perm(){return `<h2>${sfIcon('key',24)} ${T.permH}</h2><div class="card"><b>${T.permH}</b> <span class="tag real">${T.real}</span><p>${T.permNote}</p><div id="permlist"></div><div style="margin-top:10px"><button class="chip" id="permclear"></button></div></div>`},
 get lite(){return `<h2>${sfIcon('feather',24)} ${T.liteH}</h2><div class="grid">
 <div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul><li>${T.liteSize}</li><li>${T.liteTabs} <b id="lc">0</b></li><li>${T.liteNoAds}</li></ul></div>
 <div class="card"><b>${T.liteMods}</b> <span class="tag sim">${T.est}</span><div id="mods"></div><p id="totline"></p></div></div>`},
@@ -137,6 +139,8 @@ document.getElementById('cktoggleclose').onclick=()=>send('cktoggleclose');
 document.getElementById('ckwhite').onclick=()=>send('ckwhite');
 const cc=document.getElementById('ckclear');cc.innerHTML=sfIcon('cookie',15)+' '+T.ckClearNow;
 cc.onclick=()=>send('ckclear');send('ckget')}
+if(p=='perm'){const c=document.getElementById('permclear');c.innerHTML=sfIcon('x',15)+' '+T.permClear;
+c.onclick=()=>{if(confirm(T.permClear+'?'))send('permclear')};send('permget')}
 if(p=='look'){document.getElementById('themetoggle').onclick=()=>send('themetoggle');
 document.getElementById('restoretoggle').onclick=()=>send('restoretoggle');send('themeget');
 const rr=document.getElementById('restRow');
@@ -216,6 +220,18 @@ const x=document.createElement('button');x.className='chip';x.innerHTML=sfIcon('
 x.title=T.delHist;x.onclick=()=>{HIST=HIST.filter(e=>e.ts!=h.ts);renderHist();send('histdel|'+h.ts)};
 row.append(b,x);box.append(row)}}
 
+const PERM_ICONS={camera:'camera',microphone:'mic',geolocation:'pin',notifications:'bell',clipboard:'clip',file:'folder',sensors:'cpu',midi:'mega',fonts:'file',window:'pip',downloads:'download'};
+function setPerms(list){const box=document.getElementById('permlist');if(!box)return;box.textContent='';
+if(!list||!list.length){const p=document.createElement('p');p.textContent=T.permEmpty;box.append(p);return}
+for(const r of list){const d=document.createElement('div');d.className='mod';
+const s=document.createElement('span');s.innerHTML=sfIcon(PERM_ICONS[r.kind]||'key',16)+' ';
+s.append(document.createTextNode(r.host+' — '+(T['perm_'+r.kind]||r.kind)));
+const b=document.createElement('button');b.className='chip';
+b.innerHTML=sfIcon(r.allow?'check':'x',14)+' '+(r.allow?T.permAllow:T.permDeny);
+b.style.background=r.allow?'#087a48':'';b.style.color=r.allow?'#fff':'';
+b.onclick=()=>send('permset|'+r.host+'|'+r.kind+'|'+(r.allow?'deny':'allow'));
+const x=document.createElement('button');x.className='chip';x.innerHTML=sfIcon('x',13);x.title=T.close;
+x.onclick=()=>send('permset|'+r.host+'|'+r.kind+'|del');d.append(s,b,x);box.append(d)}}
 let FAVS=[];
 function setFavs(list){FAVS=list||[];const box=document.getElementById('favlist');if(!box)return;box.textContent='';
 if(!FAVS.length){const p=document.createElement('p');p.textContent=T.favEmpty;box.append(p);return}
