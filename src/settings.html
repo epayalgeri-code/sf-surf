@@ -72,6 +72,7 @@ get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <div class="card"><b>${T.secCard1}</b> <span class="tag real">${T.real}</span><ul><li>${T.sec1a}</li><li>${T.sec1b}</li><li>${T.sec1c}</li></ul></div>
 <div class="card"><b>${T.endSess}</b> <span class="tag sim">${T.sim}</span><p>${T.endSessP}</p><button class="big" onclick="endSessions()">${T.endNow}</button><p id="endmsg"></p></div>
 <div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div>
+<div class="card"><b>${sfIcon('shield',17)} ${T.guard}</b> <span class="tag real" id="guardtag">${T.real}</span><p>${T.guardNote}</p><button class="chip" id="guardtoggle"></button></div>
 <div class="card"><b>${sfIcon('cookie',17)} ${T.ck}</b> <span class="tag real">${T.real}</span><p>${T.ckNote}</p>
 <p><b id="ckstripped">0</b> <span id="ckstrippedT"></span></p>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="cktoggle3p"></button><button class="chip" id="cktoggleclose"></button><button class="chip" id="ckwhite"></button><button class="big" id="ckclear"></button></div>
@@ -138,7 +139,7 @@ document.getElementById('cktoggle3p').onclick=()=>send('cktoggle3p');
 document.getElementById('cktoggleclose').onclick=()=>send('cktoggleclose');
 document.getElementById('ckwhite').onclick=()=>send('ckwhite');
 const cc=document.getElementById('ckclear');cc.innerHTML=sfIcon('cookie',15)+' '+T.ckClearNow;
-cc.onclick=()=>send('ckclear');send('ckget')}
+cc.onclick=()=>send('ckclear');document.getElementById('guardtoggle').onclick=()=>send('guardtoggle');send('ckget');send('guardget')}
 if(p=='perm'){const c=document.getElementById('permclear');c.innerHTML=sfIcon('x',15)+' '+T.permClear;
 c.onclick=()=>{if(confirm(T.permClear+'?'))send('permclear')};send('permget')}
 if(p=='look'){document.getElementById('themetoggle').onclick=()=>send('themetoggle');
@@ -190,6 +191,7 @@ document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeS
 else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
+function setGuard(on){const b=document.getElementById('guardtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);const t=document.getElementById('guardtag');if(t){t.textContent=on?T.adOn:T.adOff;t.className='tag '+(on?'real':'sim')}}
 function setCookies(block,clearClose,whiteCur,stripped,whiteList){
 const b=document.getElementById('cktoggle3p');if(b)b.innerHTML=sfIcon(block?'check':'x',15)+' '+T.ckBlock+': '+(block?T.adOn:T.adOff);
 const c=document.getElementById('cktoggleclose');if(c)c.innerHTML=sfIcon(clearClose?'check':'x',15)+' '+T.ckClearClose+': '+(clearClose?T.adOn:T.adOff);

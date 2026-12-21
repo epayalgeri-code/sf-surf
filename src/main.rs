@@ -95,7 +95,7 @@ const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleads
 struct Rule { score: f32, hits: u64, last: u64, reported: bool }
 struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String,
     learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64,
-    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64, yt: bool }
+    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64, yt: bool, guard: bool }
 type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
 fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
 fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
@@ -351,6 +351,79 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
     }
 }
 
+
+// ---- درع: تحذير كلمة السر/الدفع (0.1.21) «الضمير الرقمي» ----
+// فحص محلي 100%، يخدم غير في لحظة التركيز على حقل كلمة سر/بطاقة،
+// ما يقرا حتى قيمة، ما يبعث حتى معلومة، بلا مؤقّت ولا مراقب صفحة.
+// النقاط: علامة قوية (http / تقليد علامة / punycode) = 2، علامة ضعيفة = 1،
+// والتحذير يظهر غير عند >=2 (اتفاق الاجتماع: بلا إنذارات كاذبة).
+// ما يحبسش المستخدم: يشرح الأسباب والمستخدم يقرر يكمل ولا يغادر.
+const GUARD_SCRIPT: &str = r##"
+(function(){if(window.__sfGuard)return;window.__sfGuard=1;
+const L={ar:['انتبه قبل ما تكتب كلمة السر','انتبه قبل ما تدخل بيانات الدفع','الموقع هذا فيه علامات مشبوهة:','فهمت، نكمل','نغادر','الاتصال ماشي مشفّر (HTTP)','الدومين يقلّد علامة معروفة','الدومين فيه حروف مخفية (punycode)','الموقع عنوان IP ماشي اسم دومين','نهاية دومين مشبوهة','النموذج يبعث لجهة أخرى','الصفحة تستعجلك وتخوّفك','اسم الدومين غريب وطويل'],
+fr:['Attention avant de saisir le mot de passe','Attention avant de payer','Ce site montre des signes suspects :','Compris, continuer','Quitter','Connexion non chiffrée (HTTP)','Le domaine imite une marque connue','Le domaine contient des caractères cachés (punycode)','Le site est une adresse IP, pas un domaine','Extension de domaine suspecte','Le formulaire envoie vers un autre site','La page vous presse et vous fait peur','Nom de domaine étrange et long'],
+en:['Careful before typing your password','Careful before entering payment details','This site shows suspicious signs:','I understand, continue','Leave','Connection is not encrypted (HTTP)','Domain imitates a known brand','Domain hides characters (punycode)','Site is an IP address, not a domain name','Suspicious domain ending','Form sends to a different site','Page pressures and scares you','Strange, long domain name'],
+zh:['输入密码前请注意','输入付款信息前请注意','此网站有可疑迹象：','我明白，继续','离开','连接未加密 (HTTP)','域名模仿知名品牌','域名隐藏字符 (punycode)','网站是 IP 地址，不是域名','可疑的域名后缀','表单发送到其他网站','页面催促并恐吓你','域名奇怪且很长'],
+es:['Cuidado antes de escribir tu contraseña','Cuidado antes de pagar','Este sitio muestra señales sospechosas:','Entiendo, continuar','Salir','Conexión sin cifrar (HTTP)','El dominio imita una marca conocida','El dominio oculta caracteres (punycode)','El sitio es una IP, no un dominio','Terminación de dominio sospechosa','El formulario envía a otro sitio','La página te presiona y asusta','Dominio extraño y largo'],
+de:['Vorsicht vor der Passworteingabe','Vorsicht vor der Zahlung','Diese Seite zeigt verdächtige Zeichen:','Verstanden, weiter','Verlassen','Verbindung nicht verschlüsselt (HTTP)','Domain imitiert eine bekannte Marke','Domain versteckt Zeichen (Punycode)','Seite ist eine IP-Adresse, kein Domainname','Verdächtige Domainendung','Formular sendet an eine andere Seite','Seite drängt und ängstigt dich','Seltsamer, langer Domainname'],
+tr:['Şifreni yazmadan önce dikkat','Ödeme bilgisi girmeden önce dikkat','Bu site şüpheli işaretler gösteriyor:','Anladım, devam et','Ayrıl','Bağlantı şifreli değil (HTTP)','Alan adı bilinen bir markayı taklit ediyor','Alan adı karakter gizliyor (punycode)','Site bir alan adı değil, IP adresi','Şüpheli alan adı uzantısı','Form başka bir siteye gönderiyor','Sayfa seni acele ettirip korkutuyor','Garip, uzun alan adı']};
+const T=L[window.__lang]||L.ar;
+const BRANDS=[['paypal',['paypal.com']],['google',['google.com','google.fr','google.dz','google.co.uk','google.de','google.es','google.com.tr','gmail.com']],['youtube',['youtube.com','youtu.be']],['facebook',['facebook.com','fb.com']],['instagram',['instagram.com']],['microsoft',['microsoft.com','live.com','outlook.com','office.com']],['apple',['apple.com','icloud.com']],['amazon',['amazon.com','amazon.fr','amazon.de','amazon.co.uk','amazon.es','amazon.com.tr']],['netflix',['netflix.com']],['binance',['binance.com']],['github',['github.com']],['whatsapp',['whatsapp.com']],['telegram',['telegram.org','t.me']],['twitter',['twitter.com','x.com']],['linkedin',['linkedin.com']],['tiktok',['tiktok.com']],['snapchat',['snapchat.com']],['steampowered',['steampowered.com','steamcommunity.com']],['epicgames',['epicgames.com']],['paysera',['paysera.com']],['wise',['wise.com']],['revolut',['revolut.com']],['stripe',['stripe.com']],['shopify',['shopify.com']],['ebay',['ebay.com','ebay.fr','ebay.de','ebay.co.uk','ebay.es']],['aliexpress',['aliexpress.com']],['booking',['booking.com']],['airbnb',['airbnb.com','airbnb.fr']],['yahoo',['yahoo.com','yahoo.fr']],['proton',['proton.me','protonmail.com']],['discord',['discord.com','discord.gg']],['twitch',['twitch.tv']],['spotify',['spotify.com']],['adobe',['adobe.com']],['samsung',['samsung.com']],['djezzy',['djezzy.dz']],['mobilis',['mobilis.dz']],['ooredoo',['ooredoo.dz','ooredoo.com']],['baridimob',['baridimob.dz','poste.dz']]];
+let dismissed=false,shown=false;
+function localHost(h){return h=='localhost'||h.endsWith('.local')||/^127\./.test(h)||/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2\d|3[01])\./.test(h)||h=='::1'}
+function assess(field){const h=(location.hostname||'').toLowerCase();if(!h||localHost(h))return null;
+const reasons=[];let score=0;const add=(p,i)=>{score+=p;reasons.push(T[i])};
+if(location.protocol=='http:')add(2,5);
+if(h.indexOf('xn--')>-1)add(2,7);
+const isIp=/^\d{1,3}(\.\d{1,3}){3}$/.test(h);if(isIp)add(1,8);
+const norm=h.replace(/[-.]/g,'').replace(/0/g,'o').replace(/1/g,'l').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t').replace(/rn/g,'m').replace(/vv/g,'w');
+const title=(document.title||'').toLowerCase();
+for(const [brand,official] of BRANDS){const ok=official.some(d=>h==d||h.endsWith('.'+d));
+if(!ok&&(norm.indexOf(brand)>-1)) {add(2,6);break}
+if(!ok&&title.indexOf(brand)>-1&&score<2){add(1,6);break}}
+const tld=h.split('.').pop();
+if(['zip','mov','top','xyz','click','loan','work','support','icu','buzz','quest','cfd','sbs','rest','fun'].indexOf(tld)>-1)add(1,9);
+try{const a=field&&field.form&&field.form.action;if(a){const u=new URL(a,location.href);
+if(u.hostname&&u.hostname!=h)add(1,10);else if(u.protocol=='http:'&&location.protocol=='https:')add(2,10)}}catch(e){}
+try{const head=(document.title+' '+((document.querySelector('h1,h2')||{}).textContent||'')).slice(0,500);
+if(/urgent|verify now|account (suspended|locked|closed)|immediately|expires? (today|soon)|تحقق الآن|عاجل|تم تعليق|سيتم إغلاق|vérifiez|urgent|suspendu|verifica ahora|suspendida|gesperrt|sofort|hemen doğrula|askıya/i.test(head))add(1,11)}catch(e){}
+const labels=h.split('.');const main=labels.length>1?labels[labels.length-2]:h;
+if(labels.length>=5||(h.match(/-/g)||[]).length>=3||(main.match(/\d/g)||[]).length>=4||main.length>=25)add(1,12);
+return score>=2?reasons:null}
+function sensitive(el){if(!el||el.tagName!='INPUT')return 0;
+const type=(el.type||'').toLowerCase(),ac=(el.autocomplete||'').toLowerCase();
+if(type=='password'||ac.indexOf('password')>-1)return 1;
+if(ac.indexOf('cc-')==0)return 2;
+const hint=((el.name||'')+' '+(el.id||'')+' '+(el.placeholder||'')).toLowerCase();
+if(/card|ccnum|cvv|cvc|iban|carte|بطاقة|رقم البطاقة/.test(hint))return 2;return 0}
+function show(kind,reasons){if(shown||dismissed)return;shown=true;
+const dark=window.__dark;const d=document.createElement('div');d.id='sf-guard';d.setAttribute('role','alert');
+d.dir=window.__lang=='ar'?'rtl':'ltr';
+d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:min(540px,92vw);background:'+(dark?'#17211b':'#ffffff')+';color:'+(dark?'#eef5f0':'#14201a')+';border:2px solid #d92323;border-radius:16px;padding:16px 18px;font:15px/1.6 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.28)';
+const title=document.createElement('div');title.style.cssText='font-weight:700;font-size:17px;display:flex;gap:9px;align-items:center';
+title.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d92323" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M12 8v5M12 16.5v.1"/></svg>';
+const tt=document.createElement('span');tt.textContent=kind==2?T[1]:T[0];title.append(tt);
+const host=document.createElement('div');host.dir='ltr';host.style.cssText='font-weight:700;color:#d92323;margin-top:4px;word-break:break-all';host.textContent=location.hostname;
+const why=document.createElement('div');why.textContent=T[2];
+const ul=document.createElement('ul');ul.style.cssText='margin:4px 0 10px;padding-inline-start:20px';
+reasons.forEach(r=>{const li=document.createElement('li');li.textContent=r;ul.append(li)});
+const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+const cont=document.createElement('button');cont.type='button';cont.textContent=T[3];
+cont.style.cssText='background:#087a48;color:#fff;border:0;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer';
+cont.onclick=()=>{dismissed=true;d.remove()};
+const leave=document.createElement('button');leave.type='button';leave.textContent=T[4];
+leave.style.cssText='background:transparent;color:inherit;border:1.5px solid #d92323;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer';
+leave.onclick=()=>{if(history.length>1)history.back();else location.href='about:blank'};
+row.append(cont,leave);d.append(title,host,why,ul,row);
+(document.body||document.documentElement).append(d)}
+function check(e){if(window.__guardOn===false||dismissed||shown)return;
+if(location.protocol!='http:'&&location.protocol!='https:')return;
+const kind=sensitive(e.target);if(!kind)return;
+try{const r=assess(e.target);if(r)show(kind,r)}catch(err){}}
+addEventListener('focusin',check,true);addEventListener('input',check,true);
+})();
+"##;
+
 // ---- درع: الأذونات (0.1.20) ----
 // الرفض افتراضياً. كاميرا/ميكروفون/موقع/حافظة/ملفات...: نسقسيو المستخدم
 // (مرة وحدة برك / دايماً / رفض) عبر Deferral تاع WebView2، والطلب يبقى
@@ -544,10 +617,10 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
     // bloquait le thread UI pour toujours (0.1.4 : « يفتح بس يقعد معلق »).
-    let (ad_on, ad_white, yt_on) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>(), st.yt) };
+    let (ad_on, ad_white, yt_on, guard_on) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>(), st.yt, st.guard) };
     let panel = settings_panel(url).unwrap_or("");
     let is_settings = !panel.is_empty();
-    let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
+    let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__guardOn={guard_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { String::new() } else { format!("{AD_SCRIPT}{GUARD_SCRIPT}") });
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
         .with_initialization_script(&init)
@@ -844,6 +917,8 @@ fn main() {
             if r.reported || r.score >= 1.0 { rules.insert(f[0].to_string(), r); }
         }
     }
+    let guard_file = dir.join("guard.txt");
+    let guard_on_saved = std::fs::read_to_string(&guard_file).map(|v| v.trim() != "off").unwrap_or(true);
     let yt_file = dir.join("youtube.txt");
     let yt_on_saved = std::fs::read_to_string(&yt_file).map(|v| v.trim() != "off").unwrap_or(true);
     let ck_file = dir.join("cookies.txt");
@@ -856,7 +931,7 @@ fn main() {
         on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
         count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
-        ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved }));
+        ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved, guard: guard_on_saved }));
     let perm_file = dir.join("permissions.txt");
     let mut perm_rules: std::collections::HashMap<(String, String), bool> = std::collections::HashMap::new();
     for line in std::fs::read_to_string(&perm_file).unwrap_or_default().lines() {
@@ -1174,6 +1249,14 @@ fn main() {
                     "favopen" if arg.starts_with("http") => open = Some(arg.into()),
                     "adget" => { { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "ckget" => { let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
+                    "guardget" => { let on = ad.lock().unwrap().guard; panel_js(&tabs, &popup, &format!("setGuard({on})")); }
+                    "guardtoggle" => { { let mut st = ad.lock().unwrap(); st.guard = !st.guard; }
+                        { let on = ad.lock().unwrap().guard;
+                          let _ = std::fs::create_dir_all(&dir);
+                          let _ = std::fs::write(&guard_file, if on { "on" } else { "off" });
+                          let js = format!("window.__guardOn={on}");
+                          for t in &tabs { let _ = t.view.evaluate_script(&js); }
+                          panel_js(&tabs, &popup, &format!("setGuard({on})")); } }
                     "cktoggle3p" => { { let mut st = ad.lock().unwrap(); st.ck_block = !st.ck_block; }
                         save_ck(&ad, &dir, &ck_file);
                         let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
