@@ -1,71 +1,46 @@
 name: Release SF Surf
-
-# أي تحديث: ادفع tag مثل v0.2.0 فيُبنى SF Surf على Windows ويُنشر
-# GitHub Release فيه SF-Surf-Windows.zip تلقائياً، فيظهر عند الناس.
-# Push a tag like v0.2.0 and a Windows build + GitHub Release are published
-# automatically. workflow_dispatch can also publish a release for a tag name.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v0.2.0)"
-        required: true
-        default: "v0.1.0"
-
 permissions:
   contents: write
-
 jobs:
   release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Rust (stable, MSVC target)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push") { $tag = "${{ github.ref_name }}" }
+          else {
+            $m = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            $tag = "v" + $m.Matches[0].Groups[1].Value
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-
-      - name: Build SF Surf (release)
-        run: cargo build --release --target x86_64-pc-windows-msvc
-
-      - name: Package SF-Surf-Windows.zip
+      - run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Package
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/x86_64-pc-windows-msvc/release/sfsurf.exe dist/SF-Surf.exe
           Copy-Item README.md dist/README.md
-          # WebView2Loader.dll from the official Microsoft.Web.WebView2 NuGet
-          # package (latest stable), so the zip works beside the .exe.
           $index = Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/index.json"
           $version = ($index.versions | Where-Object { $_ -notmatch "-" } | Select-Object -Last 1)
-          Write-Host "Microsoft.Web.WebView2 $version"
           Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/microsoft.web.webview2.$version.nupkg" -OutFile webview2.zip
           Expand-Archive webview2.zip -DestinationPath webview2 -Force
-          $dll = Get-ChildItem webview2 -Recurse -Filter WebView2Loader.dll |
-            Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
-          if (-not $dll) { throw "WebView2Loader.dll (win-x64) not found in NuGet package" }
+          $dll = Get-ChildItem webview2 -Recurse -Filter WebView2Loader.dll | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1
           Copy-Item $dll.FullName dist/WebView2Loader.dll
           Compress-Archive -Path dist/* -DestinationPath SF-Surf-Windows.zip -Force
-          Get-ChildItem dist, SF-Surf-Windows.zip
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          name: SF Surf ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: SF Surf ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           files: SF-Surf-Windows.zip
-          body: |
-            **SF Surf — متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤**
-
-            حمّل `SF-Surf-Windows.zip`، فكّ ضغطه، وخلي `SF-Surf.exe`
-            و`WebView2Loader.dll` في نفس المجلد، ثم افتح `SF-Surf.exe`.
-            يلزم Microsoft Edge WebView2 Runtime (موجود مع Edge / Windows 11).
-
-            Download `SF-Surf-Windows.zip`, extract it, keep `SF-Surf.exe`
-            and `WebView2Loader.dll` in the same folder, then open `SF-Surf.exe`.
-            The Microsoft Edge WebView2 Runtime is required (present with Edge / Windows 11).
