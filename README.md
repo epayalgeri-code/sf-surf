@@ -107,11 +107,36 @@ estimates (not measurements), and there is no Chromium/CEF engine yet (a light b
 3. Open `SF-Surf.exe`. افتح `SF-Surf.exe`.
 
 The Microsoft Edge WebView2 Runtime is required (already present with Edge / Windows 11).
-The .exe is not code-signed yet, so Windows SmartScreen may warn:
-choose **More info → Run anyway**.
+
+### Windows SmartScreen — « Éditeur inconnu » / الناشر غير معروف
+
+**Français :** Au premier lancement, Windows peut afficher « Windows a protégé
+votre ordinateur » et, dans *Informations complémentaires*, « Éditeur :
+inconnu ». C'est normal pour l'instant : le fichier `SF-Surf.exe` n'est **pas
+encore signé numériquement** (pas de certificat de signature de code). Les
+informations du fichier (produit « SF Surf », société « ORNBUZZ / Leonardo »,
+version) sont bien intégrées, mais elles ne remplacent pas une signature.
+Si vous avez téléchargé SF Surf depuis le dépôt officiel
+(github.com/epayalgeri-code/sf-surf), cliquez **Informations complémentaires →
+Exécuter quand même** (*More info → Run anyway*).
+La vraie correction, plus tard : un certificat de signature de code
+(OV, EV ou Azure Trusted Signing) au nom de l'éditeur ; la réputation
+SmartScreen se construit ensuite avec les téléchargements. Aucun certificat
+n'est disponible pour le moment, et nous ne simulons pas de signature.
+
+**العربية:** عند أول تشغيل قد يعرض Windows رسالة «Windows a protégé votre
+ordinateur» وفي *Informations complémentaires* يظهر «Éditeur : inconnu»
+(الناشر غير معروف). هذا عادي حالياً: ملف `SF-Surf.exe` **غير موقّع رقمياً
+بعد** (لا توجد شهادة توقيع كود). معلومات الملف (المنتج «SF Surf»، الشركة
+«ORNBUZZ / Leonardo»، رقم النسخة) مضمّنة فيه، لكنها لا تعوّض التوقيع.
+إذا حمّلت SF Surf من المستودع الرسمي (github.com/epayalgeri-code/sf-surf)
+اضغط **Informations complémentaires ← Exécuter quand même**
+(*More info → Run anyway*).
+الحل الحقيقي لاحقاً: شهادة توقيع كود (OV أو EV أو Azure Trusted Signing)
+باسم الناشر، وسمعة SmartScreen تُبنى بعدها مع التحميلات. لا توجد شهادة
+حالياً، ولا نمثّل أي توقيع وهمي.
 
 يلزم Microsoft Edge WebView2 Runtime (موجود مع Edge / Windows 11).
-الملف غير موقّع رقمياً بعد، فقد يحذّر SmartScreen: اختر **More info → Run anyway**.
 
 ## Build / البناء
 

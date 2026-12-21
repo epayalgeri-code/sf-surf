@@ -1,4 +1,7 @@
-// Embed the SF Surf icon into the Windows .exe (Explorer/taskbar icon).
+// Embed the SF Surf icon + VERSIONINFO metadata into the Windows .exe.
+// Metadata (CompanyName/ProductName/version...) is NOT code signing:
+// SmartScreen still shows "unknown publisher" until a real certificate
+// (OV/EV/Azure Trusted Signing) signs the binary.
 // No extra crates: decode assets/icon.ico.b64 (text, so it can live in the
 // repo), then compile app.rc with windres (GNU target) or rc.exe (MSVC).
 // If no resource compiler is found, the build still succeeds without it.
@@ -36,6 +39,7 @@ fn b64decode(s: &str) -> Vec<u8> {
 fn main() {
     println!("cargo:rerun-if-changed=assets/icon.ico.b64");
     println!("cargo:rerun-if-changed=app.rc");
+    println!("cargo:rerun-if-changed=Cargo.toml");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -45,7 +49,44 @@ fn main() {
     let ico = out.join("icon.ico");
     if std::fs::write(&ico, b64decode(&b64)).is_err() { return; }
     let rc = out.join("app.rc");
-    let rc_text = format!("1 ICON \"{}\"\n", ico.display().to_string().replace('\\', "/"));
+    let ver = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.1.6".into());
+    let mut parts = [0u32; 4];
+    for (i, part) in ver.split('.').take(3).enumerate() {
+        parts[i] = part.parse().unwrap_or(0);
+    }
+    let (a, b, c, d) = (parts[0], parts[1], parts[2], parts[3]);
+    let rc_text = format!(
+        "1 ICON \"{icon}\"\n\
+         1 VERSIONINFO\n\
+         FILEVERSION {a},{b},{c},{d}\n\
+         PRODUCTVERSION {a},{b},{c},{d}\n\
+         FILEFLAGSMASK 0x3fL\n\
+         FILEFLAGS 0x0L\n\
+         FILEOS 0x40004L\n\
+         FILETYPE 0x1L\n\
+         FILESUBTYPE 0x0L\n\
+         BEGIN\n\
+           BLOCK \"StringFileInfo\"\n\
+           BEGIN\n\
+             BLOCK \"040904b0\"\n\
+             BEGIN\n\
+               VALUE \"CompanyName\", \"ORNBUZZ / Leonardo\"\n\
+               VALUE \"FileDescription\", \"SF Surf - light, safe, non-profit browser\"\n\
+               VALUE \"FileVersion\", \"{ver}\"\n\
+               VALUE \"InternalName\", \"SF-Surf\"\n\
+               VALUE \"LegalCopyright\", \"Copyright (c) ORNBUZZ / Leonardo - SF Surf non-profit project\"\n\
+               VALUE \"OriginalFilename\", \"SF-Surf.exe\"\n\
+               VALUE \"ProductName\", \"SF Surf\"\n\
+               VALUE \"ProductVersion\", \"{ver}\"\n\
+             END\n\
+           END\n\
+           BLOCK \"VarFileInfo\"\n\
+           BEGIN\n\
+             VALUE \"Translation\", 0x409, 1200\n\
+           END\n\
+         END\n",
+        icon = ico.display().to_string().replace('\\', "/"),
+    );
     if std::fs::write(&rc, rc_text).is_err() { return; }
 
     let env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
