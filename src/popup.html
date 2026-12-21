@@ -1,0 +1,93 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box}html,body{margin:0;background:transparent;font:13px "Segoe UI",Tahoma,sans-serif;color:#10231a;direction:rtl;overflow:hidden}
+button,input{font:inherit}
+#card{margin:10px;background:rgba(255,255,255,.99);border:1px solid #dce9e0;border-radius:18px;box-shadow:0 24px 54px rgba(16,35,26,.22),0 3px 10px rgba(16,35,26,.10);padding:10px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:top left;transition:opacity .2s cubic-bezier(.22,1,.36,1),transform .2s cubic-bezier(.22,1,.36,1)}
+#card.show{opacity:1;transform:none}
+.ttl{font-size:11px;font-weight:700;letter-spacing:.4px;color:#8aa196;padding:4px 10px 8px}.ttl i{color:#d2203a;font-style:normal}
+.pb{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;text-align:right;padding:11px 10px;border-radius:13px;font-size:14px;cursor:pointer;color:#10231a;transition:background .16s,transform .16s}
+.pb:hover{background:#f0f8f3;transform:translateX(-2px)}.pb:active{transform:scale(.985)}
+.pb small{display:block;color:#71857a;font-size:11.5px;margin-top:2px;line-height:1.45}
+.ic{flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:#e6f4ec;box-shadow:inset 0 0 0 1px #cfe6d7}
+.pb.alt .ic{background:#fdebee;box-shadow:inset 0 0 0 1px #f6cfd5}
+.tx{flex:1}.tx b{font-size:14px;font-weight:600}
+.ar{color:#b3c4ba;font-size:15px;transition:transform .18s,color .18s}.pb:hover .ar{transform:translateX(-3px);color:#087a48}
+.sep{height:1px;background:#edf3ef;margin:2px 10px}
+#panel{display:none;max-height:400px;overflow:auto;padding:4px 6px}
+#panel h2{margin:2px 0 8px;font-size:17px}#panel h2 i{color:#d2203a;font-style:normal}
+.hd{display:flex;justify-content:space-between;margin-bottom:6px}
+.hd button{border:1px solid #d8e5dd;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600}
+.hd button:hover{border-color:#087a48}
+#x{background:#d2203a;color:#fff;border-color:#d2203a}
+.grid{display:flex;gap:10px;flex-wrap:wrap}.card{flex:1;min-width:210px;background:#f4faf6;border:1px solid #d8e5dd;border-radius:12px;padding:10px 12px}
+.card b{color:#087a48}.tag{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:700}
+.real{background:#087a48;color:#fff}.sim{background:#f3c969;color:#5c4300}
+.big{background:#d2203a;color:#fff;border:1px solid #d2203a;border-radius:9px;font-weight:700;padding:9px 16px;cursor:pointer}
+.mod{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #d8e5dd}.mod span{flex:1}
+#chat{height:150px;overflow:auto;background:#f4faf6;border:1px solid #d8e5dd;border-radius:12px;padding:10px;margin-bottom:8px}
+#chat div{margin:4px 0}.me{color:#d2203a;font-weight:600}.bot b{color:#087a48}
+#askrow{display:flex;gap:6px}#ask{flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px}
+#send{background:#087a48;color:#fff;border:0;border-radius:9px;padding:7px 14px;font-weight:700;cursor:pointer}
+ul{margin:6px 0;padding-inline-start:18px;line-height:1.9}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="card">
+<div id="menu">
+<div class="ttl">قائمة <i>SF Surf</i> — خفيف · آمن · غير ربحي</div>
+<button class="pb" id="pip"><span class="ic">🗔</span><span class="tx"><b>فيديو عائم PiP</b><small>الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb alt" data-p="sec"><span class="ic">🛡</span><span class="tx"><b>الأمان</b><small>الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb" data-p="lite"><span class="ic">⚖</span><span class="tx"><b>مختبر الخفة</b><small>الوحدات وميزانية الذاكرة</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb alt" data-p="bot"><span class="ic">🤖</span><span class="tx"><b>المساعد</b><small>اسأل أو قل «افتح يوتيوب»</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb" data-p="open"><span class="ic">ℹ</span><span class="tx"><b>الشفافية</b><small>غير ربحي، ضد الاستغلال</small></span><span class="ar">‹</span></button>
+</div>
+<div id="panel"><div class="hd"><button id="back">› رجوع</button><button id="x">✕ إغلاق</button></div><div id="pc"></div></div>
+</div>
+<script>
+const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),menu=document.getElementById('menu'),panel=document.getElementById('panel'),pc=document.getElementById('pc');
+let tabCount=0;
+function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
+function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|436');
+card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
+const P={
+sec:`<h2>🛡 مركز <i>الأمان</i></h2><div class="grid">
+<div class="card"><b>حالة الحماية</b> <span class="tag real">حقيقي</span><ul><li>كل تبويب صفحة ويب حقيقية معزولة (WebView2)</li><li>بيانات التصفح محفوظة محلياً على جهازك فقط</li><li>الروابط الخارجية تفتح في تبويب SF Surf، لا نوافذ غريبة</li></ul></div>
+<div class="card"><b>إنهاء الجلسات</b> <span class="tag sim">محاكاة حالياً</span><p>عند إنهاء التصفح، إنهاء جلساتك يمنع الهاكرز أو أي شخص يستعمل هذا الحاسوب من دخول حساباتك دون كلمة السر.</p><button class="big" onclick="endSessions()">إنهاء الجلسات الآن</button><p id="endmsg"></p></div>
+<div class="card"><b>الخزنة المشفرة</b> <span class="tag sim">محاكاة حالياً</span><p>التصميم: الجلسات تُشفَّر وتُجمَّد عند إغلاق المتصفح، ولا تستيقظ إلا بعد فتحه بكلمة سر أو بصمة — حتى لو سُرقت الملفات. لم تُبنَ بعد في هذه النسخة، ونقولها بصراحة.</p></div></div>`,
+lite:`<h2>⚖ مختبر <i>الخفة</i></h2><div class="grid">
+<div class="card"><b>أرقام حقيقية</b> <span class="tag real">حقيقي</span><ul><li>حجم المتصفح: أقل من 1 ميغابايت</li><li>التبويبات المفتوحة الآن: <b id="lc">0</b></li><li>لا إعلانات ولا تتبع يستهلكان الذاكرة</li></ul></div>
+<div class="card"><b>وحدات اختيارية</b> <span class="tag sim">تقديرات</span><div id="mods"></div><p>المجموع التقديري: <b id="tot">0</b> MB — الميزانية 900 MB</p></div></div>`,
+bot:`<h2>🤖 مساعد <i>SF Surf</i> <span class="tag sim">محلي بسيط</span></h2>
+<div id="chat"><div class="bot"><b>المساعد:</b> أهلاً! اسألني عن «الخفة» أو «الأمان» أو «غير ربحي»، أو قل «افتح يوتيوب» وسأفتحه في تبويب حقيقي.</div></div>
+<div id="askrow"><input id="ask" placeholder="اكتب سؤالك أو أمرك…"><button id="send">إرسال</button></div>`,
+open:`<h2>ℹ الشفافية — مشروع <i>غير ربحي</i></h2><div class="grid">
+<div class="card"><b>وعدنا</b><ul><li>لا إعلانات، لا تتبع، لا بيع بيانات — أبداً</li><li>خفيف وآمن وفي خدمة الناس</li><li>الأمان والوظائف الأساسية مجانية دائماً</li></ul></div>
+<div class="card"><b>شروط ضد الاستغلال</b><ul><li>ممنوع بيع SF Surf أو حزمه مع برامج خبيثة/إعلانية</li><li>ممنوع استعماله للتجسس أو التصيد أو سرقة الجلسات</li><li>الاسم والشعار محميان؛ النسخ المعدلة تغيّر الاسم وتبقي الالتزامات</li></ul></div></div>`};
+const MODS=[['حاجب إعلانات',35,1],['مساعد ذكي',60,0],['خزنة الجلسات',12,1],['وضع التركيز',8,0],['ترجمة فورية',45,0],['استوديو المبدع',80,0]];
+function show(p){menu.style.display='none';pc.innerHTML=P[p];panel.style.display='block';send('popsize|580|440');
+card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
+if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=document.getElementById('mods');
+MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${v[2]?'checked':''} data-i="${i}"><span>${v[0]}</span><b>${v[1]} MB</b>`;m.append(d)});
+const tot=()=>{let s=0;m.querySelectorAll('input:checked').forEach(c=>s+=MODS[c.dataset.i][1]);document.getElementById('tot').textContent=s};
+m.onchange=tot;tot()}
+if(p=='bot'){const a=document.getElementById('ask');a.focus();document.getElementById('send').onclick=ask;a.onkeydown=e=>{if(e.key=='Enter')ask()}}}
+document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
+document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
+document.getElementById('back').onclick=showMenu;
+document.getElementById('x').onclick=()=>send('popclose');
+addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
+function endSessions(){if(confirm('إنهاء كل الجلسات؟\n\nهذا يمنع الهاكرز أو أي شخص يستعمل هذا الحاسوب من دخول حساباتك دون كلمة السر.'))
+document.getElementById('endmsg').textContent='✔ (محاكاة) في النسخة الكاملة ستُنهى الجلسات وتُجمَّد الخزنة هنا.'}
+const SITES={'يوتيوب':'https://www.youtube.com','youtube':'https://www.youtube.com','غوغل':'https://www.google.com','google':'https://www.google.com','بينغ':'https://www.bing.com','bing':'https://www.bing.com','ويكيبيديا':'https://ar.wikipedia.org','wikipedia':'https://www.wikipedia.org','ornbuzz':'https://ornbuzz.com'};
+function ask(){const a=document.getElementById('ask'),q=a.value.trim();if(!q)return;a.value='';const ch=document.getElementById('chat');
+const add=(c,t)=>{const d=document.createElement('div');d.className=c;d.textContent=t;ch.append(d);ch.scrollTop=ch.scrollHeight};
+add('me','أنت: '+q);let r=null;
+for(const k in SITES)if(q.toLowerCase().includes(k)&&(q.includes('افتح')||q.toLowerCase().includes('open'))){send('open|'+SITES[k]);r='فتحت '+k+' في تبويب حقيقي جديد ✔';break}
+if(!r)r=q.includes('خف')?'SF Surf أقل من 1 ميغابايت، وكل ميزة تُدرَس ضد ميزانية الخفة قبل إضافتها. افتح «مختبر الخفة» للتفاصيل.'
+:q.includes('أمان')||q.includes('جلس')?'الأمان أولاً: إنهاء الجلسات يمنع سرقتها، والخزنة المشفرة تجمّدها عند الإغلاق (محاكاة حالياً، بصراحة). افتح لوحة «الأمان».'
+:q.includes('ربح')||q.includes('إعلان')||q.includes('تتبع')?'SF Surf غير ربحي: لا إعلانات، لا تتبع، لا بيع بيانات، وشروط تمنع استغلاله. افتح لوحة «الشفافية».'
+:'أنا مساعد محلي بسيط حالياً. جرّب: «الخفة»، «الأمان»، «غير ربحي»، أو «افتح يوتيوب».';
+add('bot','المساعد: '+r)}
+</script>

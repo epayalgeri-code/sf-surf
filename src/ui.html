@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:13px "Segoe UI",Tahoma,sans-serif;background:#eef4f0;color:#10231a;overflow:hidden;direction:rtl}
+button,input{font:inherit;border:1px solid #d8e5dd;background:#fff;border-radius:9px;padding:7px 10px;cursor:pointer;color:#10231a}
+button{transition:border-color .18s,background .18s,color .18s,transform .18s}button:hover{border-color:#087a48}button:active{transform:scale(.97)}.pb.on{background:#087a48;color:#fff;border-color:#087a48}
+#top{position:fixed;left:0;right:0;top:0;height:92px;padding:8px 8px 0;background:linear-gradient(#fff,#eef4f0)}
+#tabsrow{display:flex;align-items:center;gap:6px;height:38px}
+h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:normal}
+#cnt{background:#d2203a;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+#tabs{display:flex;gap:5px;flex:1;overflow:hidden;direction:ltr}
+.t{display:flex;gap:2px;min-width:0;max-width:220px;flex:1}
+.t button:first-child{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;border-bottom:3px solid transparent}
+.on button:first-child{border-bottom:3px solid #087a48;font-weight:600}
+.spin{display:inline-block;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+#new{background:#087a48;color:#fff;font-weight:700;width:38px}
+#bar{display:flex;gap:6px;margin-top:6px}
+#url{flex:1;cursor:text;border-radius:999px;padding:8px 14px;direction:ltr;text-align:left}
+#load{position:fixed;top:90px;right:0;height:3px;width:0;background:linear-gradient(90deg,#087a48,#d2203a);transition:width .3s;z-index:9}
+#load.go{width:85%}
+#dots,#pipb{width:40px;font-size:17px;border-radius:999px;font-weight:700}
+#dots:hover,#pipb:hover{color:#087a48}
+#dots.on{background:#087a48;color:#fff;border-color:#087a48}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<div id="top">
+<div id="tabsrow"><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
+<div id="bar"><button id="back" title="رجوع">›</button><button id="fwd" title="تقدم">‹</button><button id="reload" title="تحديث">⟳</button><button id="stop" title="إيقاف">✕</button><input id="url" placeholder="العنوان أو البحث…"><button id="pipb" title="فيديو عائم PiP">🗔</button><button id="dots" title="القائمة">⋮</button></div>
+</div>
+<div id="load"></div>
+<script>
+const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=document.getElementById('dots');
+let tabCount=0;
+for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
+u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
+onkeydown=e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}};
+function render(s){tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' تبويب';
+document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
+const box=document.getElementById('tabs');box.textContent='';
+for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'');
+const b=document.createElement('button');b.title=t.title;
+if(t.loading){const sp=document.createElement('span');sp.className='spin';sp.textContent='⟳ ';b.append(sp)}
+b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
+const x=document.createElement('button');x.textContent='×';x.onclick=()=>send('x|'+t.id);
+d.append(b,x);box.append(d)}
+if(document.activeElement!=u)u.value=s.url}
+dots.onclick=()=>{const r=dots.getBoundingClientRect();send('menu|'+Math.round(r.left)+'|'+Math.round(r.bottom))};
+document.getElementById('pipb').onclick=()=>send('pip');
+function setDots(on){dots.classList.toggle('on',!!on)}
+addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
+send('ready');
+</script>

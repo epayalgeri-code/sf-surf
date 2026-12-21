@@ -1,0 +1,11 @@
+# Rust build output
+/target/
+
+# Binaries and release archives (published as GitHub releases, not in git)
+*.exe
+*.dll
+*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
