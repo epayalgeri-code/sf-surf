@@ -263,3 +263,16 @@ renforcent fortement le projet mais ne sont **pas validés par un avocat**.
 - [ ] Code signing certificate (OV) or Microsoft Store signing so
       SmartScreen shows a known publisher; keep THIRD_PARTY_NOTICES.md
       regenerated on every dependency change.
+
+### Roadmap / خارطة الطريق
+
+Windows first, until the experience and options are complete and solid.
+Then, gradually: macOS, iPhone and Android versions, and later an
+ecosystem between devices (notifications and continuity between your
+SF Surf devices), always light, safe and non-profit. No dates promised:
+each step ships only when it is ready and tested.
+
+ويندوز أولاً، حتى تكتمل التجربة والخيارات وتولي قوية. من بعد، بالتدريج:
+نسخ macOS وiPhone وAndroid، ومن بعد منظومة بين الأجهزة (إشعارات
+واستمرارية بين أجهزة SF Surf تاعك)، دايماً خفيف وآمن وغير ربحي.
+بلا وعود بتواريخ: كل خطوة تخرج غير كي تجهز وتتجرب.
