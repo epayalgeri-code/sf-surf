@@ -4,8 +4,8 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved }
-struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool) }
+struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool }
 const PANELS: &[&str] = &["sec","perm","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
@@ -651,7 +651,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     let builder = if is_settings { builder.with_html(html(SETTINGS)) }
         else if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
     let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); if !is_settings { attach_permissions(&view, p, perm); } apply_color_scheme(&view, dark);
-    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into() })
+    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -877,11 +877,135 @@ fn download_and_apply(url: String, size: u64, dir: std::path::PathBuf, p: EventL
     let _ = p.send_event(Ev::UpdDone(result));
 }
 
+
+// ---- الخفة المقاسة + نوم التبويبات (0.1.22) ----
+// ميزان: الخفة قانون بالأرقام. القياس حقيقي على جهاز المستخدم: ذاكرة
+// SF Surf + كل عمليات WebView2 التابعة ليه (شجرة العمليات)، حجم الـexe،
+// ووقت الإقلاع. النوم حقيقي عبر WebView2 TrySuspend (تجميد + تحرير ذاكرة،
+// الاستيقاظ في نفس البلاصة بلا إعادة تحميل) + هدف ذاكرة منخفض للخلفية.
+// ما يرقدش: التبويب النشط، الإعدادات، الرئيسية، اللي يتحمّل، وWebView2
+// نفسو يرفض نوم اللي يشغّل صوت/فيديو — الفشل يعني إعادة محاولة بعد المدة.
+fn set_mem_low(view: &WebView, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows_core::Interface;
+    use wry::WebViewExtWindows;
+    unsafe {
+        if let Ok(wv) = view.webview().cast::<ICoreWebView2_19>() {
+            let _ = wv.SetMemoryUsageTargetLevel(if low {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+        }
+    }
+}
+fn sleep_tab(t: &mut Tab, p: &EventLoopProxy<Ev>) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::ICoreWebView2_3, TrySuspendCompletedHandler};
+    use windows_core::Interface;
+    use wry::WebViewExtWindows;
+    if t.sleeping { return; }
+    t.sleeping = true; // متفائل: callback يصحّح إذا رفض WebView2
+    let (id, p2) = (t.id, p.clone());
+    unsafe {
+        match t.view.webview().cast::<ICoreWebView2_3>() {
+            Ok(wv) => {
+                let handler = TrySuspendCompletedHandler::create(Box::new(move |hr, ok| {
+                    let _ = p2.send_event(Ev::Slept(id, hr.is_ok() && ok));
+                    Ok(())
+                }));
+                if wv.TrySuspend(&handler).is_err() { t.sleeping = false; t.last = std::time::Instant::now(); }
+            }
+            Err(_) => { t.sleeping = false; t.last = std::time::Instant::now(); }
+        }
+    }
+}
+fn wake_tab(t: &mut Tab) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+    use windows_core::Interface;
+    use wry::WebViewExtWindows;
+    if t.sleeping {
+        unsafe {
+            if let Ok(wv) = t.view.webview().cast::<ICoreWebView2_3>() { let _ = wv.Resume(); }
+        }
+        t.sleeping = false;
+    }
+    t.last = std::time::Instant::now();
+    if t.mem_low { set_mem_low(&t.view, false); t.mem_low = false; }
+}
+fn sleep_eligible(t: &Tab, active: u32) -> bool {
+    t.id != active && !t.settings && !t.home && !t.loading && !t.sleeping
+        && t.view.url().map(|u| u.starts_with("http")).unwrap_or(false)
+}
+// قياس ذاكرة شجرة العمليات (SF Surf + WebView2) عبر Win32 مباشرة،
+// بلا مكتبة جديدة. يُستدعى غير كي المستخدم يفتح مختبر الخفة/يعاود القياس.
+#[repr(C)]
+struct ProcessEntry { size: u32, usage: u32, pid: u32, heap: usize, module: u32,
+    threads: u32, parent: u32, pri: i32, flags: u32, exe: [u16; 260] }
+#[repr(C)]
+#[derive(Default)]
+struct MemCounters { cb: u32, faults: u32, peak_ws: usize, ws: usize,
+    q_peak_paged: usize, q_paged: usize, q_peak_nonpaged: usize, q_nonpaged: usize,
+    pagefile: usize, peak_pagefile: usize, private: usize }
+unsafe extern "system" {
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> isize;
+    fn Process32FirstW(snap: isize, e: *mut ProcessEntry) -> i32;
+    fn Process32NextW(snap: isize, e: *mut ProcessEntry) -> i32;
+    fn CloseHandle(h: isize) -> i32;
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
+    fn GetCurrentProcessId() -> u32;
+}
+#[link(name = "psapi")]
+unsafe extern "system" { fn GetProcessMemoryInfo(h: isize, c: *mut MemCounters, cb: u32) -> i32; }
+fn measure_memory() -> (u64, u64, u64) { // (working MB, private MB, processes)
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(0x2, 0); // TH32CS_SNAPPROCESS
+        if snap == -1 { return (0, 0, 0); }
+        let mut parent: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        let mut e = ProcessEntry { size: std::mem::size_of::<ProcessEntry>() as u32, usage: 0,
+            pid: 0, heap: 0, module: 0, threads: 0, parent: 0, pri: 0, flags: 0, exe: [0; 260] };
+        if Process32FirstW(snap, &mut e) != 0 {
+            loop {
+                parent.insert(e.pid, e.parent);
+                if Process32NextW(snap, &mut e) == 0 { break; }
+            }
+        }
+        CloseHandle(snap);
+        let root = GetCurrentProcessId();
+        let mut mine: Vec<u32> = vec![root];
+        let mut grew = true;
+        while grew { grew = false;
+            for (pid, par) in &parent {
+                if mine.contains(par) && !mine.contains(pid) { mine.push(*pid); grew = true; }
+            }
+        }
+        let (mut ws, mut priv_b, mut n) = (0u64, 0u64, 0u64);
+        for pid in mine {
+            let h = OpenProcess(0x0400 | 0x0010, 0, pid); // QUERY_INFORMATION | VM_READ
+            if h == 0 { continue; }
+            let mut c = MemCounters { cb: std::mem::size_of::<MemCounters>() as u32, ..Default::default() };
+            if GetProcessMemoryInfo(h, &mut c, c.cb) != 0 {
+                ws += c.ws as u64; priv_b += c.private as u64; n += 1;
+            }
+            CloseHandle(h);
+        }
+        (ws / 1_048_576, priv_b / 1_048_576, n)
+    }
+}
+fn lite_js(tabs: &[Tab], sleep_mins: u64, startup_ms: u64, blocked: u64) -> String {
+    let (ram, priv_mb, procs) = measure_memory();
+    let exe_kb = std::env::current_exe().and_then(|e| std::fs::metadata(e))
+        .map(|m| m.len() / 1024).unwrap_or(0);
+    format!("setLite({})", json!({"ram": ram, "priv": priv_mb, "procs": procs,
+        "exe_kb": exe_kb, "startup_ms": startup_ms, "tabs": tabs.len(),
+        "sleeping": tabs.iter().filter(|t| t.sleeping).count(),
+        "sleep_mins": sleep_mins, "blocked": blocked}))
+}
+
 fn panel_js(tabs: &[Tab], popup: &Option<(Window, WebView)>, js: &str) {
     if let Some(t) = tabs.iter().find(|t| t.settings) { let _ = t.view.evaluate_script(js); }
     else if let Some((_, pv)) = popup { let _ = pv.evaluate_script(js); }
 }
 fn main() {
+    let boot = std::time::Instant::now();
+    let mut startup_ms: u64 = 0;
     let el = EventLoopBuilder::<Ev>::with_user_event().build();
     let p = el.create_proxy();
     let w = WindowBuilder::new().with_title("SF Surf").with_window_icon(window_icon()).with_inner_size(LogicalSize::new(1200.0, 780.0)).build(&el).expect("fenêtre");
@@ -956,6 +1080,11 @@ fn main() {
     let mut rest_since = std::time::Instant::now();
     let mut rest_deadline = rest_since + std::time::Duration::from_secs(rest_mins * 60);
     let mut rest_shown = false;
+    // نوم التبويبات: الدقائق قبل النوم (0=إيقاف)، الافتراضي 15، sleep.txt محلي.
+    let sleep_file = dir.join("sleep.txt");
+    let mut sleep_mins: u64 = std::fs::read_to_string(&sleep_file).ok()
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|m| [0, 5, 15, 30, 60].contains(m)).unwrap_or(15);
     let session_file = dir.join("session.json");
     let mut restore_urls: Vec<String> = vec![]; let mut restore_active = 0usize; let mut restoring = false;
     if restore_on {
@@ -997,6 +1126,27 @@ fn main() {
                 let _ = ui.evaluate_script(&format!("restShow({elapsed})"));
             } else {
                 *flow = ControlFlow::WaitUntil(rest_deadline);
+            }
+        }
+        // نوم التبويبات: النشط ديما مستيقظ؛ الخامل بعد المدة يرقد،
+        // ونستيقظو في موعد أقرب تبويب (بلا مؤقّت دوري ياكل البطارية).
+        if sleep_mins > 0 {
+            let now = std::time::Instant::now();
+            let span = std::time::Duration::from_secs(sleep_mins * 60);
+            let mut next_wake: Option<std::time::Instant> = None;
+            for t in tabs.iter_mut() {
+                if t.id == active { t.last = now; continue; }
+                if sleep_eligible(t, active) {
+                    if now.duration_since(t.last) >= span { sleep_tab(t, &p); }
+                    else {
+                        let at = t.last + span;
+                        next_wake = Some(next_wake.map(|n| n.min(at)).unwrap_or(at));
+                    }
+                }
+            }
+            if let Some(at) = next_wake {
+                let cur = match *flow { ControlFlow::WaitUntil(d) => Some(d), _ => None };
+                *flow = ControlFlow::WaitUntil(cur.map(|d| d.min(at)).unwrap_or(at));
             }
         }
         let mut open: Option<String> = None;
@@ -1082,6 +1232,13 @@ fn main() {
                 return; }
             Event::UserEvent(Ev::PermSaved) => { save_perm(&perm, &dir, &perm_file);
                 panel_js(&tabs, &popup, &perm_list_js(&perm)); return; }
+            Event::UserEvent(Ev::Slept(id, ok)) => {
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) {
+                    if ok && id == active { wake_tab(t); } // رجع ليه قبل ما يكمل النوم
+                    else if ok { t.sleeping = true; }
+                    else { t.sleeping = false; t.last = std::time::Instant::now(); } // رفض WebView2 (صوت/فيديو): نعاودو بعد المدة
+                }
+            }
             Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                 panel_js(&tabs, &popup, &js); return; }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
@@ -1109,7 +1266,8 @@ fn main() {
                     .or_else(|| tabs.iter().position(|t| t.id == last_web && !t.settings));
                 let current_url = || web_idx.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
-                    "ready" => { let (need, why) = match needs_install() { Some(w) => (true, w), None => (false, "") };
+                    "ready" => { if startup_ms == 0 { startup_ms = boot.elapsed().as_millis() as u64; }
+                        let (need, why) = match needs_install() { Some(w) => (true, w), None => (false, "") };
                         apply_color_scheme(&ui, dark);
                         let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setThemeState({dark});setInstallState({need},'{why}')"));
                         if tabs.is_empty() {
@@ -1227,6 +1385,22 @@ fn main() {
                         rest_since = std::time::Instant::now();
                         rest_deadline = rest_since + std::time::Duration::from_secs(rest_mins * 60);
                         if rest_mins > 0 { *flow = ControlFlow::WaitUntil(rest_deadline); } }
+                    "liteget" => { let blocked = ad.lock().unwrap().count;
+                        panel_js(&tabs, &popup, &lite_js(&tabs, sleep_mins, startup_ms, blocked)); }
+                    "sleepset" => {
+                        let m: u64 = arg.parse().unwrap_or(15);
+                        if [0, 5, 15, 30, 60].contains(&m) {
+                            sleep_mins = m;
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(&sleep_file, m.to_string());
+                            if m == 0 { for t in tabs.iter_mut() { wake_tab(t); } }
+                        }
+                        let blocked = ad.lock().unwrap().count;
+                        panel_js(&tabs, &popup, &lite_js(&tabs, sleep_mins, startup_ms, blocked)); }
+                    "sleepnow" => {
+                        for t in tabs.iter_mut() { if sleep_eligible(t, active) { sleep_tab(t, &p); } }
+                        let blocked = ad.lock().unwrap().count;
+                        panel_js(&tabs, &popup, &lite_js(&tabs, sleep_mins, startup_ms, blocked)); }
                     "favget" => { panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites))); }
                     "favtoggle" => { let url = current_url();
                         if url.starts_with("http") {
@@ -1456,6 +1630,7 @@ fn main() {
                     "search" if !arg.trim().is_empty() => open = Some(address(arg)),
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }
                     "sel" => { active = arg.parse().unwrap_or(active);
+                        if let Some(t) = tabs.iter_mut().find(|t| t.id == active) { wake_tab(t); }
                         if tabs.iter().any(|t| t.id == active && !t.settings) { last_web = active; } }
                     "close" | "x" => {
                         let id = arg.parse().unwrap_or(active);
@@ -1489,14 +1664,16 @@ fn main() {
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
         }
-        for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active); }
+        for t in tabs.iter_mut() { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active);
+            let low = t.id != active && !t.settings;
+            if low != t.mem_low { set_mem_low(&t.view, low); t.mem_low = low; } }
         let url = match tabs.iter().find(|t| t.id == active) {
             Some(t) if t.settings => format!("sf://settings/{}", t.panel),
             Some(t) => t.view.url().ok().filter(|u| u.starts_with("http")).unwrap_or_default(),
             None => String::new() };
         let is_fav = favorites.iter().any(|f| f["url"] == url.as_str());
         save_session(&tabs, active, &dir, &session_file, restore_on);
-        let state = json!({"active": active, "url": url, "fav": is_fav, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});
+        let state = json!({"active": active, "url": url, "fav": is_fav, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading, "sleeping": t.sleeping})).collect::<Vec<_>>()});
         let _ = ui.evaluate_script(&format!("render({state})"));
         panel_js(&tabs, &popup, &format!("setTabs({})", tabs.len()));
     });

@@ -63,6 +63,7 @@ const box=document.getElementById('tabs');box.textContent='';
 for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'');
 const b=document.createElement('button');b.title=t.title;
 if(t.loading){const sp=document.createElement('span');sp.className='spin';sp.innerHTML=sfIcon('reload',13)+' ';b.append(sp)}
+if(t.sleeping){const sp=document.createElement('span');sp.innerHTML=sfIcon('moon',13)+' ';sp.style.color='#087a48';b.append(sp);b.title=t.title+' — '+T.tabSleeping;b.style.opacity='.65'}
 b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
 const x=document.createElement('button');x.innerHTML=sfIcon('x',12);x.title=T.closeTab;x.onclick=()=>send('x|'+t.id);
 d.append(b,x);box.append(d)}

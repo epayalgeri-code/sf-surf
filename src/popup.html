@@ -98,7 +98,18 @@ get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <div class="card"><b>${T.endSess}</b> <span class="tag sim">${T.sim}</span><p>${T.endSessP}</p><button class="big" onclick="endSessions()">${T.endNow}</button><p id="endmsg"></p></div>
 <div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div></div>`},
 get lite(){return `<h2>${sfIcon('feather',24)} ${T.liteH}</h2><div class="grid">
-<div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul><li>${T.liteSize}</li><li>${T.liteTabs} <b id="lc">0</b></li><li>${T.liteNoAds}</li></ul></div>
+<div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul>
+<li>${T.liteRam}: <b id="lram">…</b> MB</li>
+<li>${T.litePrivate}: <b id="lpriv">…</b> MB · ${T.liteProcs}: <b id="lprocs">…</b></li>
+<li>${T.liteExe}: <b id="lexe">…</b> KB</li>
+<li>${T.liteStartup}: <b id="lstart">…</b> ms</li>
+<li>${T.liteTabs} <b id="lc">0</b> · ${T.liteSleeping}: <b id="lsleeping">0</b></li>
+<li>${T.liteBlocked}: <b id="lblocked">0</b></li></ul>
+<p><small>${T.liteMeasuredNote}</small></p>
+<button class="chip" id="litemeasure"></button></div>
+<div class="card"><b>${sfIcon('moon',17)} ${T.sleep}</b> <span class="tag real">${T.real}</span><p>${T.sleepNote}</p>
+<div class="chips" id="sleepRow"></div>
+<button class="chip" id="sleepnow"></button></div>
 <div class="card"><b>${T.liteMods}</b> <span class="tag sim">${T.est}</span><div id="mods"></div><p id="totline"></p></div></div>`},
 get bot(){return `<h2>${sfIcon('bot',24)} ${T.botH} <span class="tag sim" id="botmode">${T.modeLocal}</span></h2>
 <div class="chips"><button class="chip" data-qk="qSum">${sfIcon('file',15)} ${T.chipSum}</button><button class="chip" data-qk="qTr">${sfIcon('globe',15)} ${T.chipTr}</button><button class="chip" data-qk="qOpen">${sfIcon('play',15)} ${T.chipOpen}</button><button class="chip" data-qk="qSearch">${sfIcon('search',15)} ${T.chipSearch}</button><button class="chip" data-qk="qWhat">${sfIcon('info',15)} ${T.chipWhat}</button></div>
@@ -146,7 +157,14 @@ const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['
 function show(p){curPanel=p;const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;menu.style.display='none';pc.innerHTML=P[p];
 panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
-if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=document.getElementById('mods');
+if(p=='lite'){document.getElementById('lc').textContent=tabCount;
+const lm=document.getElementById('litemeasure');lm.innerHTML=sfIcon('cpu',15)+' '+T.liteMeasure;lm.onclick=()=>send('liteget');
+const sn=document.getElementById('sleepnow');sn.innerHTML=sfIcon('moon',15)+' '+T.sleepNow;sn.onclick=()=>send('sleepnow');
+const sr=document.getElementById('sleepRow');
+[0,5,15,30,60].forEach(mn=>{const b=document.createElement('button');b.className='chip sleepchip';b.dataset.m=mn;
+b.textContent=mn==0?T.restOff:mn<60?mn+' '+T.restMin:'1 '+T.restHour;
+b.onclick=()=>send('sleepset|'+mn);sr.append(b)});send('liteget');
+const m=document.getElementById('mods');
 MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${modState[i]?'checked':''} data-i="${i}"><span>${T[v[0]]}</span><b>${v[1]} MB</b>`;m.append(d)});
 const tot=()=>{let s=0;m.querySelectorAll('input').forEach(c=>{modState[c.dataset.i]=c.checked;if(c.checked)s+=MODS[c.dataset.i][1]});document.getElementById('totline').textContent=T.liteTotal.replace('{n}',s)};
 m.onchange=tot;tot()}
@@ -191,6 +209,11 @@ document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeS
 else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
+function setLite(d){const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+set('lram',d.ram);set('lpriv',d.priv);set('lprocs',d.procs);set('lexe',d.exe_kb);
+set('lstart',d.startup_ms);set('lc',d.tabs);set('lsleeping',d.sleeping);set('lblocked',d.blocked);
+document.querySelectorAll('.sleepchip').forEach(b=>{const on=+b.dataset.m==d.sleep_mins;
+b.style.background=on?'#087a48':'';b.style.color=on?'#fff':''})}
 function setAd(on,count,white,learn,rules,learnBlocked,yt){const yb=document.getElementById('adyt');if(yb)yb.innerHTML=sfIcon(yt?'check':'x',15)+' '+(yt?T.adOn:T.adOff);const yt2=document.getElementById('adytTag');if(yt2){yt2.textContent=yt?T.adOn:T.adOff;yt2.className='tag '+(yt?'real':'sim')}const b=document.getElementById('adtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
 const w=document.getElementById('adwhite');if(w&&white)w.innerHTML=sfIcon('check',15)+' '+T.adWhite;
