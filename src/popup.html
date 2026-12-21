@@ -75,56 +75,55 @@ const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),men
 let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
-function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|760');
+function showMenu(){curPanel=null;panel.style.display='none';menu.style.display='block';send('popsize|320|760');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
 const P={
-sec:`<h2>🛡 مركز <i>الأمان</i></h2><div class="grid">
-<div class="card"><b>حالة الحماية</b> <span class="tag real">حقيقي</span><ul><li>كل تبويب صفحة ويب حقيقية معزولة (WebView2)</li><li>بيانات التصفح محفوظة محلياً على جهازك فقط</li><li>الروابط الخارجية تفتح في تبويب SF Surf، لا نوافذ غريبة</li></ul></div>
-<div class="card"><b>إنهاء الجلسات</b> <span class="tag sim">محاكاة حالياً</span><p>عند إنهاء التصفح، إنهاء جلساتك يمنع الهاكرز أو أي شخص يستعمل هذا الحاسوب من دخول حساباتك دون كلمة السر.</p><button class="big" onclick="endSessions()">إنهاء الجلسات الآن</button><p id="endmsg"></p></div>
-<div class="card"><b>الخزنة المشفرة</b> <span class="tag sim">محاكاة حالياً</span><p>التصميم: الجلسات تُشفَّر وتُجمَّد عند إغلاق المتصفح، ولا تستيقظ إلا بعد فتحه بكلمة سر أو بصمة — حتى لو سُرقت الملفات. لم تُبنَ بعد في هذه النسخة، ونقولها بصراحة.</p></div></div>`,
-lite:`<h2>⚖ مختبر <i>الخفة</i></h2><div class="grid">
-<div class="card"><b>أرقام حقيقية</b> <span class="tag real">حقيقي</span><ul><li>حجم المتصفح: أقل من 1 ميغابايت</li><li>التبويبات المفتوحة الآن: <b id="lc">0</b></li><li>لا إعلانات ولا تتبع يستهلكان الذاكرة</li></ul></div>
-<div class="card"><b>وحدات اختيارية</b> <span class="tag sim">تقديرات</span><div id="mods"></div><p>المجموع التقديري: <b id="tot">0</b> MB — الميزانية 900 MB</p></div></div>`,
-bot:`<h2>🤖 مساعد <i>SF Surf</i> <span class="tag sim" id="botmode">محلي</span></h2>
-<div class="chips"><button class="chip" data-q="لخص الصفحة">📄 لخّص الصفحة</button><button class="chip" data-q="ترجم المحدد">🌐 ترجم المحدد</button><button class="chip" data-q="افتح يوتيوب">▶ افتح يوتيوب</button><button class="chip" data-q="ابحث عن أخبار وهران">🔎 ابحث…</button><button class="chip" data-q="ما هو SF Surf؟">ℹ ما هو SF Surf؟</button></div>
+get sec(){return `<h2>${T.secH}</h2><div class="grid">
+<div class="card"><b>${T.secCard1}</b> <span class="tag real">${T.real}</span><ul><li>${T.sec1a}</li><li>${T.sec1b}</li><li>${T.sec1c}</li></ul></div>
+<div class="card"><b>${T.endSess}</b> <span class="tag sim">${T.sim}</span><p>${T.endSessP}</p><button class="big" onclick="endSessions()">${T.endNow}</button><p id="endmsg"></p></div>
+<div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div></div>`},
+get lite(){return `<h2>${T.liteH}</h2><div class="grid">
+<div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul><li>${T.liteSize}</li><li>${T.liteTabs} <b id="lc">0</b></li><li>${T.liteNoAds}</li></ul></div>
+<div class="card"><b>${T.liteMods}</b> <span class="tag sim">${T.est}</span><div id="mods"></div><p id="totline"></p></div></div>`},
+get bot(){return `<h2>${T.botH} <span class="tag sim" id="botmode">${T.modeLocal}</span></h2>
+<div class="chips"><button class="chip" data-qk="qSum">${T.chipSum}</button><button class="chip" data-qk="qTr">${T.chipTr}</button><button class="chip" data-qk="qOpen">${T.chipOpen}</button><button class="chip" data-qk="qSearch">${T.chipSearch}</button><button class="chip" data-qk="qWhat">${T.chipWhat}</button></div>
 <div id="chat"></div>
-<div id="askrow"><input id="ask" placeholder="اسأل، أو قل: لخّص الصفحة / افتح… / ابحث عن…"><button id="send">إرسال</button></div>
-<details id="apibox"><summary>⚙ اختر مساعدك المفضل — حرية الاختيار</summary>
-<small>SF Surf ما يفرض عليك حتى مزود. اختر مساعدك، أنشئ مفتاحك عندو، والصقو هنا: يُحفظ على جهازك فقط، لا يُرفع أبداً ولا يخرج إلا لمزوّدك. بلا مفتاح يعمل المساعد المحلي فقط. تقدر تبدّل أو تحذف في أي وقت.</small>
+<div id="askrow"><input id="ask" placeholder="${T.askPh}"><button id="send">${T.sendBtn}</button></div>
+<details id="apibox"><summary>${T.apiTitle}</summary>
+<small>${T.apiNote}</small>
 <div class="chips" id="provRow" style="margin-top:8px">
 <button class="chip prov" data-prov="anthropic">Muse · Anthropic</button>
 <button class="chip prov" data-prov="gemini">Gemini · Google</button>
 <button class="chip prov" data-prov="openai">ChatGPT · OpenAI</button>
-<button class="chip prov" data-prov="custom">مخصص OpenAI-compatible</button></div>
+<button class="chip prov" data-prov="custom">${T.customProv}</button></div>
 <div id="provSteps" style="line-height:1.8"></div>
-<input id="apiBase" placeholder="Base URL (للمخصص فقط)">
-<input id="apiKey" type="password" placeholder="الصق مفتاح API هنا">
-<input id="apiModel" placeholder="النموذج">
+<input id="apiBase" placeholder="${T.basePh}">
+<input id="apiKey" type="password" placeholder="${T.keyPh}">
+<input id="apiModel" placeholder="${T.modelPh}">
 <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-<button class="chip" id="apiSave">حفظ محلياً</button>
-<button class="chip" id="apiTest">اختبار الاتصال</button>
-<button class="chip" id="apiDel">حذف المفتاح</button></div>
-<small id="apiMsg"></small></details>`,
-upd:`<h2>⬆ <i>التحديثات</i></h2><div class="grid">
-<div class="card"><b data-k="upd">التحقق من التحديثات</b> <span class="tag real">حقيقي</span><p>SF Surf <b id="curv">0.1.0</b></p>
+<button class="chip" id="apiSave">${T.apiSave}</button>
+<button class="chip" id="apiTest">${T.apiTest}</button>
+<button class="chip" id="apiDel">${T.apiDel}</button></div>
+<small id="apiMsg"></small></details>`},
+get upd(){return `<h2>${T.updH}</h2><div class="grid">
+<div class="card"><b>${T.upd}</b> <span class="tag real">${T.real}</span><p>SF Surf <b id="curv">0.1.0</b></p>
 <p id="updmsg"></p>
 <button class="big" id="updgo"></button>
-<p id="updnote"></p></div></div>`,
-ad:`<h2>🚫 حاجب الإعلانات</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`,
-hist:`<h2>🕘 السجل</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`,
-dl:`<h2>⬇ التحميلات</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`,
-lang:`<h2>🌐 اللغات</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`,
-open:`<h2>ℹ الشفافية — مشروع <i>غير ربحي</i></h2><div class="grid">
-<div class="card"><b>وعدنا</b><ul><li>لا إعلانات، لا تتبع، لا بيع بيانات — أبداً</li><li>خفيف وآمن وفي خدمة الناس</li><li>الأمان والوظائف الأساسية مجانية دائماً</li></ul></div>
-<div class="card"><b>شروط ضد الاستغلال</b><ul><li>ممنوع بيع SF Surf أو حزمه مع برامج خبيثة/إعلانية</li><li>ممنوع استعماله للتجسس أو التصيد أو سرقة الجلسات</li><li>الاسم والشعار محميان؛ النسخ المعدلة تغيّر الاسم وتبقي الالتزامات</li></ul></div></div>`};
-const MODS=[['حاجب إعلانات',35,1],['مساعد ذكي',60,0],['خزنة الجلسات',12,1],['وضع التركيز',8,0],['ترجمة فورية',45,0],['استوديو المبدع',80,0]];
-function show(p){menu.style.display='none';pc.innerHTML=P[p];
-const hk={sec:'secH',lite:'liteH',bot:'botH',open:'openH',upd:'updH',lang:'langH',hist:'histH',dl:'dlH',ad:'adH'}[p];
-const h2=pc.querySelector('h2');if(h2&&hk&&p!='bot')h2.textContent=T[hk];panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
+<p id="updnote"></p></div></div>`},
+get ad(){return `<h2>${T.adH}</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
+get hist(){return `<h2>${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
+get dl(){return `<h2>${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
+get lang(){return `<h2>${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
+get open(){return `<h2>${T.openH}</h2><div class="grid">
+<div class="card"><b>${T.openPromise}</b><ul><li>${T.open1}</li><li>${T.open2}</li><li>${T.open3}</li></ul></div>
+<div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div>`}};
+const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
+function show(p){curPanel=p;const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;menu.style.display='none';pc.innerHTML=P[p];
+panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
 if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=document.getElementById('mods');
-MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${v[2]?'checked':''} data-i="${i}"><span>${v[0]}</span><b>${v[1]} MB</b>`;m.append(d)});
-const tot=()=>{let s=0;m.querySelectorAll('input:checked').forEach(c=>s+=MODS[c.dataset.i][1]);document.getElementById('tot').textContent=s};
+MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${modState[i]?'checked':''} data-i="${i}"><span>${T[v[0]]}</span><b>${v[1]} MB</b>`;m.append(d)});
+const tot=()=>{let s=0;m.querySelectorAll('input').forEach(c=>{modState[c.dataset.i]=c.checked;if(c.checked)s+=MODS[c.dataset.i][1]});document.getElementById('totline').textContent=T.liteTotal.replace('{n}',s)};
 m.onchange=tot;tot()}
 if(p=='upd'){document.getElementById('curv').textContent=VERSION;
 const msg=document.getElementById('updmsg'),go=document.getElementById('updgo');
@@ -149,7 +148,7 @@ const bo=document.getElementById('dlfile');bo.textContent=T.openFile;bo.onclick=
 if(p=='hist'){const q=document.getElementById('hq');q.placeholder=T.histSearch;q.oninput=renderHist;
 const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=>{HIST=[];renderHist();send('histclear')};
 send('histget');renderHist()}
-if(p=='bot'){initBot()}}
+if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
 function setAd(on,count,white){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
@@ -166,13 +165,13 @@ const b=document.createElement('button');b.className='chip';b.style.cssText='fle
 b.textContent=(h.title||h.url)+' — '+h.url;b.title=h.url+' · '+new Date(h.ts*1000).toLocaleString();
 b.onclick=()=>{send('histopen|'+h.url);send('popclose')};
 const x=document.createElement('button');x.className='chip';x.textContent='✕';
-x.onclick=()=>{HIST=HIST.filter(e=>e.ts!=h.ts);renderHist();send('histdel|'+h.ts)};
+x.title=T.delHist;x.onclick=()=>{HIST=HIST.filter(e=>e.ts!=h.ts);renderHist();send('histdel|'+h.ts)};
 row.append(b,x);box.append(row)}}
 function applyLang(){document.querySelectorAll('[data-k]').forEach(e=>{if(T[e.dataset.k])e.textContent=T[e.dataset.k]});
 document.getElementById('back').textContent=T.backBtn;document.getElementById('x').textContent=T.close;
 document.querySelectorAll('.pb').forEach(b=>b.style.textAlign=LANG=='ar'?'right':'left');
 document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›')}
-function setLang(l){setLangBase(l);applyLang()}
+function setLang(l){setLangBase(l);applyLang();if(curPanel)show(curPanel)}
 applyLang();
 send('popready');
 document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
@@ -180,19 +179,15 @@ document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('back').onclick=showMenu;
 document.getElementById('x').onclick=()=>send('popclose');
 addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
-function endSessions(){if(confirm('إنهاء كل الجلسات؟\n\nهذا يمنع الهاكرز أو أي شخص يستعمل هذا الحاسوب من دخول حساباتك دون كلمة السر.'))
-document.getElementById('endmsg').textContent='✔ (محاكاة) في النسخة الكاملة ستُنهى الجلسات وتُجمَّد الخزنة هنا.'}
-const SITES={'يوتيوب':'https://www.youtube.com','youtube':'https://www.youtube.com','غوغل':'https://www.google.com','google':'https://www.google.com','بينغ':'https://www.bing.com','bing':'https://www.bing.com','ويكيبيديا':'https://ar.wikipedia.org','wikipedia':'https://www.wikipedia.org','ornbuzz':'https://ornbuzz.com','فيسبوك':'https://www.facebook.com','facebook':'https://www.facebook.com','جيتهاب':'https://github.com','github':'https://github.com'};
+function endSessions(){if(confirm(T.endConfirm))document.getElementById('endmsg').textContent=T.endDone}
+const SITES={'يوتيوب':'https://www.youtube.com','youtube':'https://www.youtube.com','غوغل':'https://www.google.com','google':'https://www.google.com','بينغ':'https://www.bing.com','bing':'https://www.bing.com','ويكيبيديا':'https://ar.wikipedia.org','wikipedia':'https://www.wikipedia.org','ornbuzz':'https://ornbuzz.com','فيسبوك':'https://www.facebook.com','facebook':'https://www.facebook.com','جيتهاب':'https://github.com','github':'https://github.com','谷歌':'https://www.google.com','维基百科':'https://zh.wikipedia.org','wikipédia':'https://fr.wikipedia.org','wikipedia es':'https://es.wikipedia.org'};
 let pageWait=null;
 const PROVS={
-anthropic:{name:'Muse (Anthropic)',model:'claude-3-5-sonnet-latest',keyUrl:'https://console.anthropic.com/settings/keys',
-steps:'1) افتح صفحة مفاتيح Anthropic وسجّل دخولك.<br>2) اضغط «Create Key» وسمّيه SF Surf.<br>3) انسخ المفتاح (يبدأ بـ sk-ant-) والصقو تحت.'},
-gemini:{name:'Gemini (Google)',model:'gemini-2.0-flash',keyUrl:'https://aistudio.google.com/apikey',
-steps:'1) افتح Google AI Studio وسجّل دخولك بحساب Google.<br>2) اضغط «Create API key».<br>3) انسخ المفتاح والصقو تحت.'},
-openai:{name:'ChatGPT (OpenAI)',model:'gpt-4o-mini',keyUrl:'https://platform.openai.com/api-keys',
-steps:'1) افتح صفحة مفاتيح OpenAI وسجّل دخولك.<br>2) اضغط «Create new secret key».<br>3) انسخ المفتاح (يبدأ بـ sk-) والصقو تحت — ما يظهرش مرة أخرى.'},
-custom:{name:'مخصص متوافق OpenAI',model:'',keyUrl:'',
-steps:'أي مزود متوافق مع OpenAI: دخّل Base URL (مثل https://api.example.com/v1) والمفتاح واسم النموذج.'}};
+anthropic:{name:'Muse (Anthropic)',model:'claude-3-5-sonnet-latest',keyUrl:'https://console.anthropic.com/settings/keys',stepsK:'stepsAnthropic'},
+gemini:{name:'Gemini (Google)',model:'gemini-2.0-flash',keyUrl:'https://aistudio.google.com/apikey',stepsK:'stepsGemini'},
+openai:{name:'ChatGPT (OpenAI)',model:'gpt-4o-mini',keyUrl:'https://platform.openai.com/api-keys',stepsK:'stepsOpenai'},
+custom:{name:'Custom',model:'',keyUrl:'',stepsK:'stepsCustom'}};
+function provName(p){return p=='custom'?T.customProv:PROVS[p].name}
 let provSel='anthropic';
 function apiCfg(){try{const c=JSON.parse(localStorage.getItem('sfapi')||'{}');
 if(c.key&&!c.provider)c.provider='openai';return c}catch(e){return{}}}
@@ -214,12 +209,12 @@ body:JSON.stringify({model,messages})});
 if(!r.ok)throw 0;const j=await r.json();return j.choices[0].message.content}
 function showProv(p){provSel=p;const P=PROVS[p];
 document.querySelectorAll('.prov').forEach(b=>{b.style.background=b.dataset.prov==p?'#087a48':'#fff';b.style.color=b.dataset.prov==p?'#fff':'#10231a'});
-document.getElementById('provSteps').innerHTML='<b>'+P.name+'</b><br>'+P.steps+
-(P.keyUrl?' <button class="chip" id="keyPage">افتح صفحة المفاتيح ↗</button>':'');
+document.getElementById('provSteps').innerHTML='<b>'+provName(p)+'</b><br>'+T[P.stepsK]+
+(P.keyUrl?' <button class="chip" id="keyPage">'+T.keyPage+'</button>':'');
 const kp=document.getElementById('keyPage');if(kp)kp.onclick=()=>send('ext|'+P.keyUrl);
 document.getElementById('apiBase').style.display=p=='custom'?'block':'none';
 const m=document.getElementById('apiModel');if(!m.value||Object.values(PROVS).some(x=>x.model==m.value))m.value=P.model}
-const SYS={role:'system',content:'أنت مساعد SF Surf، متصفح خفيف آمن غير ربحي. أجب بلغة المستخدم (عربية/دارجة، فرنسية أو إنجليزية)، باختصار ووضوح.'};
+const SYS=()=>({role:'system',content:T.sysPrompt});
 function localSummary(text){const sents=text.replace(/\s+/g,' ').split(/(?<=[.!؟?。])\s+/).filter(x=>x.length>40&&x.length<400);
 if(sents.length<3)return text.slice(0,600);
 const freq={};text.toLowerCase().split(/[^\p{L}\p{N}]+/u).forEach(w=>{if(w.length>3)freq[w]=(freq[w]||0)+1});
@@ -227,19 +222,31 @@ return sents.map((x,i)=>[x,i,x.toLowerCase().split(/[^\p{L}\p{N}]+/u).reduce((a,
 .sort((a,b)=>b[2]-a[2]).slice(0,5).sort((a,b)=>a[1]-b[1]).map(x=>'• '+x[0]).join('\n')}
 async function onPageText(d){const mode=pageWait;pageWait=null;const t=window._typing;
 if(mode=='sel'){const sel=(d.sel||'').trim();
-if(!sel){setBot(t,'ما كاش نص محدد. حدّد نصاً في الصفحة بالماوس أولاً، من بعد قل «ترجم المحدد».');return}
-if(apiCfg().key){try{setBot(t,await apiChat([SYS,{role:'user',content:'ترجم واشرح باختصار هذا النص إلى العربية:\n'+sel.slice(0,3000)}]));return}catch(e){}}
+if(!sel){setBot(t,T.noSel);return}
+if(apiCfg().key){try{setBot(t,await apiChat([SYS(),{role:'user',content:T.trPrompt+'\n'+sel.slice(0,3000)}]));return}catch(e){}}
 send('translate|'+sel.slice(0,1500));
-setBot(t,'فتحت ترجمة النص المحدد في تبويب جديد 🌐\n«'+sel.slice(0,200)+(sel.length>200?'…':'')+'»');return}
+setBot(t,T.trOpened+'\n«'+sel.slice(0,200)+(sel.length>200?'…':'')+'»');return}
 const text=(d.text||'').trim();
-if(text.length<80){setBot(t,'هذه الصفحة ما فيهاش نص كافٍ للتلخيص.');return}
-if(apiCfg().key){try{setBot(t,'📄 '+d.title+'\n'+await apiChat([SYS,{role:'user',content:'لخّص هذه الصفحة في نقاط واضحة:\n'+text.slice(0,8000)}]));return}catch(e){}}
-setBot(t,'📄 ملخص «'+d.title+'» (تلخيص محلي استخراجي):\n'+localSummary(text))}
+if(text.length<80){setBot(t,T.noText);return}
+if(apiCfg().key){try{setBot(t,'📄 '+d.title+'\n'+await apiChat([SYS(),{role:'user',content:T.sumPrompt+'\n'+text.slice(0,8000)}]));return}catch(e){}}
+setBot(t,T.sumLabel.replace('{title}',d.title)+'\n'+localSummary(text))}
+function bubble(who,label,text){const ch=document.getElementById('chat');if(!ch)return null;
+const d=document.createElement('div');d.className='bub '+who;
+const w=document.createElement('span');w.className='who';w.textContent=label;d.append(w);
+d.append(document.createTextNode(text));ch.append(d);ch.scrollTop=ch.scrollHeight;chatHTML=ch.innerHTML;return d}
+function typing(){const ch=document.getElementById('chat');if(!ch)return null;
+const d=document.createElement('div');d.className='bub bot';
+const w=document.createElement('span');w.className='who';w.textContent=T.whoBot;d.append(w);
+const tp=document.createElement('span');tp.className='typing';tp.innerHTML='<i></i><i></i><i></i>';d.append(tp);
+ch.append(d);ch.scrollTop=ch.scrollHeight;return d}
+function setBot(d,text){if(!d)return;const w=d.querySelector('.who');
+d.textContent='';if(w)d.append(w);d.append(document.createTextNode(text));
+const ch=document.getElementById('chat');if(ch){ch.scrollTop=ch.scrollHeight;chatHTML=ch.innerHTML}}
 function initBot(){const a=document.getElementById('ask');a.focus();
 document.getElementById('send').onclick=ask;a.onkeydown=e=>{if(e.key=='Enter')ask()};
-document.querySelectorAll('.chip[data-q]').forEach(c=>c.onclick=()=>{a.value=c.dataset.q;ask()});
+document.querySelectorAll('.chip[data-qk]').forEach(c=>c.onclick=()=>{a.value=T[c.dataset.qk];ask()});
 const cfg=apiCfg(),mode=document.getElementById('botmode');
-const setMode=()=>{const c=apiCfg();mode.textContent=c.key?('ذكاء '+PROVS[c.provider||'openai'].name):'محلي';
+const setMode=()=>{const c=apiCfg();mode.textContent=c.key?T.modeAi.replace('{name}',provName(c.provider||'openai')):T.modeLocal;
 mode.className='tag '+(c.key?'real':'sim')};setMode();
 document.querySelectorAll('.prov').forEach(b=>b.onclick=()=>showProv(b.dataset.prov));
 document.getElementById('apiBase').value=cfg.base||'';document.getElementById('apiKey').value=cfg.key||'';
@@ -248,36 +255,36 @@ const saveCfg=()=>{const v={provider:provSel,base:document.getElementById('apiBa
 key:document.getElementById('apiKey').value.trim(),model:document.getElementById('apiModel').value.trim()};
 localStorage.setItem('sfapi',JSON.stringify(v));setMode();return v};
 document.getElementById('apiSave').onclick=()=>{const v=saveCfg();
-document.getElementById('apiMsg').textContent=v.key?'✔ حُفظ محلياً على جهازك — مساعدك دروك '+PROVS[v.provider].name+'.':'حُفظ — وضع محلي.'};
+document.getElementById('apiMsg').textContent=v.key?T.savedKey.replace('{name}',provName(v.provider)):T.savedLocal};
 document.getElementById('apiTest').onclick=async()=>{const v=saveCfg();const msg=document.getElementById('apiMsg');
-if(!v.key){msg.textContent='الصق المفتاح أولاً.';return}msg.textContent='راني نختبر الاتصال…';
-try{const r=await apiChat([{role:'user',content:'رد بكلمة واحدة: متصل'}]);
-msg.textContent='✔ الاتصال ناجح مع '+PROVS[v.provider].name+': '+String(r).slice(0,60)}
-catch(e){msg.textContent='✕ فشل الاتصال — تحقق من المفتاح والنموذج والإنترنت.'}};
+if(!v.key){msg.textContent=T.pasteFirst;return}msg.textContent=T.testing;
+try{const r=await apiChat([{role:'user',content:T.testPrompt}]);
+msg.textContent=T.connOk.replace('{name}',provName(v.provider)).replace('{r}',String(r).slice(0,60))}
+catch(e){msg.textContent=T.connFail}};
 document.getElementById('apiDel').onclick=()=>{localStorage.removeItem('sfapi');
 document.getElementById('apiKey').value='';setMode();
-document.getElementById('apiMsg').textContent='حُذف المفتاح من جهازك — رجعنا للمساعد المحلي.'};
+document.getElementById('apiMsg').textContent=T.keyDeleted};
 if(!document.getElementById('chat').children.length)
-bubble('bot','المساعد','أهلاً! أنا مساعد SF Surf. نقدر نلخّص الصفحة الحالية، نترجم النص المحدد، نفتح المواقع ونبحث بأوامر طبيعية — و'+(cfg.key?'نجاوب بذكاء حقيقي عبر API تاعك.':'اختار مساعدك المفضل (Muse أو Gemini أو ChatGPT أو مخصص) تحت ⚙.'))}
+bubble('bot',T.whoBot,cfg.key?T.greetKey:T.greetNoKey)}
 async function ask(){const a=document.getElementById('ask'),q=a.value.trim();if(!q)return;a.value='';
-bubble('me','أنت',q);const t=typing();window._typing=t;const low=q.toLowerCase();
-if(/لخ|résum|resum|summar/.test(low)&&/صفحة|page/.test(low)){pageWait='sum';send('pagetext');return}
-if(/ترجم|tradui|translat|اشرح|expliqu|explain/.test(low)&&/محدد|sélection|selection|selected/.test(low)){pageWait='sel';send('pagetext');return}
-const openM=q.match(/^(?:افتح|افتحي|ouvre|open)\s+(.+)$/i);
+bubble('me',T.whoMe,q);const t=typing();window._typing=t;const low=q.toLowerCase();
+if(/لخ|résum|resum|summar|总结|摘要|zusammenfass|özet/.test(low)&&/صفحة|page|页面|página|seite|sayfa/.test(low)){pageWait='sum';send('pagetext');return}
+if(/ترجم|tradui|translat|翻译|traduce|übersetz|çevir/.test(low)&&/محدد|sélection|selection|selected|所选|selección|auswahl|seçim/.test(low)){pageWait='sel';send('pagetext');return}
+const openM=q.match(/^(?:افتح|افتحي|ouvre|open|打开|abre|öffne|aç)\s*(.+)$/i);
 if(openM){const name=openM[1].trim().toLowerCase();
-for(const k in SITES)if(name.includes(k)){send('open|'+SITES[k]);setBot(t,'فتحت '+k+' في تبويب حقيقي جديد ✔');return}
-send('search|'+openM[1]);setBot(t,'فتحت «'+openM[1]+'» في تبويب جديد ✔');return}
-const searchM=q.match(/^(?:ابحث(?:\s+عن)?|recherche|search(?:\s+for)?)\s+(.+)$/i);
-if(searchM){send('search|'+searchM[1]);setBot(t,'راني نبحث عن «'+searchM[1]+'» في تبويب جديد 🔎');return}
-const local=/خف|léger|light/.test(low)?'SF Surf أقل من 1 ميغابايت، وكل ميزة تُدرَس ضد ميزانية الخفة (900MB) قبل إضافتها. افتح «مختبر الخفة» من القائمة.'
-:/أمان|جلس|sécur|secur|session/.test(low)?'الأمان أولاً: إنهاء الجلسات يمنع سرقتها، والخزنة المشفرة تجمّدها عند الإغلاق (محاكاة موسومة حالياً، بصراحة). افتح لوحة «الأمان».'
-:/ربح|إعلان|تتبع|non.?profit|pub|tracking/.test(low)?'SF Surf غير ربحي: لا إعلانات، لا تتبع، لا بيع بيانات، وشروط تمنع استغلاله أو بيعه. افتح لوحة «الشفافية».'
-:/تحديث|update|mise à jour/.test(low)?'التحديثات تلقائية عبر GitHub: عند الإقلاع نتحقق مرة واحدة، وإذا كاين جديد يظهر إشعار «كاين تحديث جديد» مع زر تحميل. تقدر تتحقق يدوياً من القائمة ⬆.'
-:/sf surf|المتصفح|navigateur|browser/.test(low)?'SF Surf متصفح ويندوز خفيف ⚖ آمن 🛡 غير ربحي ❤، مبني بـRust وWebView2: تبويبات حقيقية فوق، قائمة ⋮ عائمة، فيديو عائم PiP، وتحديثات تلقائية من GitHub.'
-:/سلام|مرحب|bonjour|hello|salut/.test(low)?'أهلاً وسهلاً! جرّب: «لخّص الصفحة»، «ترجم المحدد»، «افتح يوتيوب»، أو اسألني أي شيء.':null;
+for(const k in SITES)if(name.includes(k)){send('open|'+SITES[k]);setBot(t,T.openedSite.replace('{name}',k));return}
+send('search|'+openM[1]);setBot(t,T.openedQ.replace('{q}',openM[1]));return}
+const searchM=q.match(/^(?:ابحث(?:\s+عن)?|recherche|search(?:\s+for)?|搜索|busca|suche(?:\s+nach)?|ara)\s*(.+)$/i);
+if(searchM){send('search|'+searchM[1]);setBot(t,T.searching.replace('{q}',searchM[1]));return}
+const local=/خف|léger|light|轻量|ligero|leicht|hafif/.test(low)?T.ansLight
+:/أمان|جلس|sécur|secur|session|安全|会话|seguridad|sesion|sitzung|güvenlik|oturum/.test(low)?T.ansSec
+:/ربح|إعلان|تتبع|non.?profit|pub|tracking|非营利|广告|lucro|anuncio|gemeinnütz|werbung|kâr|reklam/.test(low)?T.ansProfit
+:/تحديث|update|mise à jour|更新|actualiza|güncelle/.test(low)?T.ansUpd
+:/sf surf|المتصفح|navigateur|browser|浏览器|navegador|tarayıcı/.test(low)?T.ansWhat
+:/سلام|مرحب|bonjour|hello|salut|你好|hola|hallo|merhaba/.test(low)?T.ansHello:null;
 if(local){setTimeout(()=>setBot(t,local),350);return}
-if(apiCfg().key){try{setBot(t,await apiChat([SYS,{role:'user',content:q}]));return}
-catch(e){setBot(t,'ما قدرتش نوصل للـAPI (تحقق من المفتاح والرابط والإنترنت). راني في الوضع المحلي دروك.');return}}
-setTimeout(()=>setBot(t,'في الوضع المحلي نقدر: نلخّص الصفحة، نترجم المحدد، نفتح المواقع، نبحث، ونجاوب عن SF Surf. لذكاء حقيقي على أي سؤال، اختار مساعدك تحت ⚙ وزيد مفتاحك (يُحفظ على جهازك فقط).'),350)}
+if(apiCfg().key){try{setBot(t,await apiChat([SYS(),{role:'user',content:q}]));return}
+catch(e){setBot(t,T.apiFail);return}}
+setTimeout(()=>setBot(t,T.localHelp),350)}
 
 </script>

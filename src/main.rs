@@ -5,7 +5,9 @@ use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBu
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked }
-struct Tab { id: u32, view: WebView, title: String, loading: bool }
+struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool }
+fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
+fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
 
 const HOME: &str = r##"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
 body{margin:0;font-family:"Segoe UI",Tahoma,sans-serif;direction:rtl;text-align:center;color:#10231a;background:linear-gradient(160deg,#fff 55%,#e4f5ec);min-height:100vh}
@@ -179,7 +181,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
     let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad);
-    Some(Tab { id, view, title: if url.is_empty() { "الصفحة الرئيسية".into() } else { "تبويب جديد".into() }, loading: false })
+    Some(Tab { id, view, title: if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty() })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -307,7 +309,7 @@ fn main() {
             Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") { open = Some(u) } }
             Event::UserEvent(Ev::Title(id, s)) => {
                 let mut url = String::new();
-                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.title = s.clone(); url = t.view.url().unwrap_or_default(); }
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { url = t.view.url().unwrap_or_default(); t.title = if t.home && !url.starts_with("http") { home_title(&lang).into() } else { s.clone() }; }
                 if url.starts_with("http") && !s.trim().is_empty() {
                     if let Some(h) = history.iter_mut().find(|h| h["url"] == url.as_str()) { h["title"] = json!(s); }
                     let _ = std::fs::create_dir_all(&dir);
@@ -316,7 +318,7 @@ fn main() {
             }
             Event::UserEvent(Ev::Load(id, l, u)) => {
                 let mut title = String::new();
-                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; title = t.title.clone(); }
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; if u.starts_with("http") { t.home = false; } title = t.title.clone(); }
                 if !l && u.starts_with("http") { ad.lock().unwrap().page_host = host_of(&u);
                     history.retain(|h| h["url"] != u.as_str());
                     history.insert(0, json!({"title": title, "url": u, "ts": now_secs()}));
@@ -353,7 +355,10 @@ fn main() {
                         let js = format!("typeof setLang=='function'&&setLang('{lang}')");
                         let _ = ui.evaluate_script(&js);
                         if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&js); }
-                        if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(&js); }
+                        for t in tabs.iter_mut() {
+                            let _ = t.view.evaluate_script(&js);
+                            if t.home { t.title = home_title(&lang).into(); }
+                        }
                     }
                     "updstart" => { let _ = ui.evaluate_script("checkUpdate(true)"); }
                     "updfile" => {

@@ -33,18 +33,18 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 <script>
 /*__I18N__*/
 const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=document.getElementById('dots');
-let tabCount=0;
+let tabCount=0,lastState=null;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
 onkeydown=e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}};
-function render(s){tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
+function render(s){lastState=s;tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
 for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'');
 const b=document.createElement('button');b.title=t.title;
 if(t.loading){const sp=document.createElement('span');sp.className='spin';sp.textContent='⟳ ';b.append(sp)}
 b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
-const x=document.createElement('button');x.textContent='×';x.onclick=()=>send('x|'+t.id);
+const x=document.createElement('button');x.textContent='×';x.title=T.closeTab;x.onclick=()=>send('x|'+t.id);
 d.append(b,x);box.append(d)}
 if(document.activeElement!=u)u.value=s.url}
 dots.onclick=()=>{const r=dots.getBoundingClientRect();send('menu|'+Math.round(r.left)+'|'+Math.round(r.bottom))};
@@ -58,18 +58,19 @@ q('new').title=T.newTab;q('back').title=T.back;q('fwd').title=T.fwd;q('reload').
 u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;
 if(!updBusy)q('updTx').textContent=updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=T.ok;q('updLater').textContent=T.later;
 const rtl=LANG=='ar';q('back').textContent=rtl?'›':'‹';q('fwd').textContent=rtl?'‹':'›'}
-function setLang(l){setLangBase(l);applyLang()}
+function setLang(l){setLangBase(l);applyLang();if(dlState&&document.getElementById('dltoast').style.display=='flex'){if(dlState[0]=='start')dlStart(dlState[1]);else dlDone(dlState[1],dlState[2])}renderLast()}
 try{applyLang()}catch(e){}
-let dlTimer=null;
+let dlTimer=null,dlState=null;
 function dlShow(tx,btns){const e=document.getElementById('dltoast');document.getElementById('dltx').textContent=tx;
 document.getElementById('dlshowb').textContent=T.showInFolder;document.getElementById('dlopenb').textContent=T.openFile;
 document.getElementById('dlshowb').style.display=btns?'':'none';document.getElementById('dlopenb').style.display=btns?'':'none';
 e.style.display='flex';clearTimeout(dlTimer);if(btns)dlTimer=setTimeout(()=>e.style.display='none',12000)}
-function dlStart(n){dlShow('⬇ '+T.dling+' '+n,false)}
-function dlDone(n,ok){dlShow((ok?'✔ ':'✕ ')+(ok?T.dlDone:T.dlFail)+' '+n,ok)}
+function dlStart(n){dlState=['start',n,true];dlShow('⬇ '+T.dling+' '+n,false)}
+function dlDone(n,ok){dlState=['done',n,ok];dlShow((ok?'✔ ':'✕ ')+(ok?T.dlDone:T.dlFail)+' '+n,ok)}
 document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
 document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';
+function renderLast(){if(lastState)render(lastState)}
 send('ready');
 // فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
 // لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.

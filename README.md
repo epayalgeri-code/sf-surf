@@ -76,10 +76,10 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.5 (startup-hang fix: 0.1.4 could freeze on open — a double mutex lock in tab creation deadlocked the UI thread; adblock filtering now never blocks WebView2's resource thread, blocked-event notifications are throttled, and lightweight events no longer trigger full re-renders. Light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
+  Current version: 0.1.7 (full 7-language UI: every panel, assistant, toast, placeholder and tooltip switches live, RTL only for Arabic; legal pack: LICENSE/TRADEMARK/PRIVACY/SECURITY/CONTRIBUTING/THIRD_PARTY_NOTICES. Before: 0.1.6 publisher metadata; 0.1.5 startup-hang fix: 0.1.4 could freeze on open — a double mutex lock in tab creation deadlocked the UI thread; adblock filtering now never blocks WebView2's resource thread, blocked-event notifications are throttled, and lightweight events no longer trigger full re-renders. Light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
   completion toast — open file / show in folder — plus a local History list
   in the ⋮ menu: search, open, delete, clear all, today/earlier; ⋮ menu fix
-  from 0.1.3 kept). Note: updating *to* 0.1.5 from an older build
+  from 0.1.3 kept). Note: updating *to* 0.1.7 from an older build
   still uses the old flow; in-browser updates apply from 0.1.2 onward, and
   the Windows behaviour is to be confirmed on a real PC.
   **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —
@@ -184,3 +184,80 @@ Every update pushed to this repo reaches people automatically:
 
 SF Surf Non-Profit License — free for personal, non-commercial use.
 See [LICENSE](LICENSE). رخصة SF Surf غير الربحية — مجاني للاستعمال الشخصي غير التجاري.
+
+## Legal / قانوني / Légal
+
+**English.** SF Surf is © Leonardo / ORNBUZZ and contributors, under the
+[SF Surf Non-Profit License](LICENSE): free for personal, non-commercial
+use; selling it or using it in a commercial product/paid service is not
+allowed (only the original project may offer it commercially); no ads,
+tracking, data sale, malware bundling, phishing or session stealing; the
+SF Surf name/logo are protected with **no trademark grant** — forks must
+rename/rebrand, keep the non-profit commitments and credit the original;
+contributions are under the same terms with a DCO sign-off
+([CONTRIBUTING.md](CONTRIBUTING.md)); violating the license ends permission
+automatically. Third-party components stay under their own licenses — see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (83 crates in the Windows
+build, all permissive MIT/Apache-2.0/Unicode-3.0 etc., no copyleft;
+Microsoft Edge WebView2 is a Microsoft proprietary runtime under Microsoft
+terms). See also [TRADEMARK.md](TRADEMARK.md), [PRIVACY.md](PRIVACY.md),
+[SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+**العربية.** SF Surf © Leonardo / ORNBUZZ والمساهمين، تحت
+[رخصة SF Surf غير الربحية](LICENSE): مجاني للاستعمال الشخصي غير التجاري؛
+ممنوع بيعه أو استعماله في منتج تجاري أو خدمة مدفوعة (البيع التجاري حق
+المشروع الأصلي فقط)؛ ممنوع الإعلانات والتتبّع وبيع البيانات والبرمجيات
+الخبيثة والتصيّد وسرقة الجلسات؛ اسم SF Surf وشعاره محميان و**لا تُمنح أي
+حقوق علامة تجارية** — النسخ المعدّلة تغيّر الاسم والشعار وتحافظ على
+الالتزامات غير الربحية وتذكر المشروع الأصلي؛ المساهمات بنفس الشروط مع توقيع
+DCO؛ مخالفة الرخصة تُنهي الإذن تلقائياً. المكونات الخارجية تبقى تحت رخصها —
+انظر [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (83 مكتبة في بناء
+Windows، كلها رخص متساهلة MIT/Apache/Unicode بلا copyleft؛ وWebView2 مكوّن
+Microsoft الاحتكاري بشروط Microsoft). انظر أيضاً
+[TRADEMARK.md](TRADEMARK.md) و[PRIVACY.md](PRIVACY.md) و
+[SECURITY.md](SECURITY.md) و[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+**Français.** SF Surf © Leonardo / ORNBUZZ et contributeurs, sous la
+[licence non lucrative SF Surf](LICENSE) : gratuit pour un usage personnel
+et non commercial ; la vente ou l'usage dans un produit commercial / service
+payant est interdit (seul le projet d'origine peut l'offrir
+commercialement) ; pas de pubs, tracking, vente de données, malwares,
+phishing ni vol de sessions ; le nom/logo SF Surf sont protégés **sans
+concession de marque** — les forks doivent changer de nom/logo, garder les
+engagements non lucratifs et créditer l'original ; les contributions sont
+sous les mêmes termes avec sign-off DCO ; toute violation met fin à
+l'autorisation automatiquement. Les composants tiers restent sous leurs
+licences — voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (83 crates
+dans le build Windows, toutes permissives MIT/Apache-2.0/Unicode-3.0, aucun
+copyleft ; WebView2 est un runtime propriétaire Microsoft). Voir aussi
+[TRADEMARK.md](TRADEMARK.md), [PRIVACY.md](PRIVACY.md),
+[SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+### Checklist to be 100% legal / قائمة «قانوني 100%» / Checklist 100 % légal
+
+Honest status: the documents above make the project much stronger, but
+they are **not lawyer-approved** and do not by themselves make it "100%
+legal". بصدق: هذه الوثائق تقوّي المشروع كثيراً لكنها **ليست معتمدة من
+محامٍ** ولا تجعله وحدها «قانونياً 100%». En toute honnêteté : ces documents
+renforcent fortement le projet mais ne sont **pas validés par un avocat**.
+
+- [ ] Algerian lawyer review of LICENSE/TRADEMARK/PRIVACY (enforceability
+      of non-commercial terms, consumer law, Arabic/French versions).
+      مراجعة محامٍ جزائري للرخصة والعلامة والخصوصية.
+- [ ] INAPI trademark filing for the SF Surf name + logo (Algeria first;
+      then other countries if distribution grows). تسجيل العلامة لدى INAPI.
+- [ ] Decide the legal owner/entity: Leonardo personally vs ORNBUZZ
+      business registration; keep copyright/trademark ownership consistent
+      everywhere. تحديد المالك القانوني: شخصياً أم عبر ORNBUZZ.
+- [ ] Register/protect the domain (e.g. sfsurf.*) and official accounts;
+      keep proof of first use (dated releases, commits).
+- [ ] Microsoft Store: developer account identity, Store policies,
+      age rating, privacy declarations, MSIX packaging terms.
+- [ ] Privacy compliance beyond Algeria if users grow: GDPR (EU),
+      Algerian data-protection law; update PRIVACY.md before adding any
+      account, sync, telemetry or donations.
+- [ ] Donations/tax: legal form for receiving donations, receipts,
+      transparency reporting, tax treatment in Algeria.
+- [ ] Code signing certificate (OV) or Microsoft Store signing so
+      SmartScreen shows a known publisher; keep THIRD_PARTY_NOTICES.md
+      regenerated on every dependency change.

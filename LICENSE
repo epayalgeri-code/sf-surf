@@ -2,21 +2,30 @@ SF Surf Non-Profit License
 رخصة SF Surf غير الربحية
 
 Copyright (c) 2026 Leonardo / ORNBUZZ and SF Surf contributors.
+All rights reserved except as granted below.
 
 SF Surf is a non-profit project that exists to serve people's benefit:
 a light, safe browser with no ads, no tracking, and no sale of user data.
 SF Surf مشروع غير ربحي في خدمة الناس: متصفح خفيف وآمن، بلا إعلانات،
 بلا تتبّع، وبلا بيع لبيانات المستخدمين.
 
+This license covers the SF Surf source code, documentation and original
+assets in this repository. Third-party components (for example the Rust
+crates listed in THIRD_PARTY_NOTICES.md and the Microsoft Edge WebView2
+Runtime) are NOT covered by this license and remain under their own terms.
+
 Permission is granted, free of charge, to use, copy, study, and modify
-SF Surf for personal and other non-commercial purposes, subject to all
+SF Surf for personal and other non-commercial purposes, and to redistribute
+unmodified or modified copies for non-commercial purposes, subject to all
 of the following conditions:
 
 1. NON-COMMERCIAL, NON-PROFIT USE ONLY
-   You may not sell SF Surf, charge for it, or use it as part of a
-   commercial product or paid service. Optional voluntary donations to
-   support the original project are welcome and must stay transparent;
-   they must never unlock security or core features.
+   You may not sell SF Surf, charge for it, rent it, or use it as part of a
+   commercial product, paid service, or advertising-funded offering. Only
+   the original project (Leonardo / ORNBUZZ) may offer SF Surf commercially.
+   Optional voluntary donations to support the original project are welcome
+   and must stay transparent; they must never unlock security or core
+   features, and donating does not grant any commercial right.
 
 2. NO EXPLOITATION OF USERS
    You may not bundle SF Surf with adware, malware, spyware, or unwanted
@@ -24,27 +33,55 @@ of the following conditions:
    it; or use it for phishing, session stealing, credential theft,
    surveillance, or any other abuse of users.
 
-3. NAME AND LOGO ARE PROTECTED
-   The name "SF Surf" and its logo/identity belong to the original
-   project. Forks and modified versions must use a different name and
-   logo, and must not imply endorsement by SF Surf or its authors.
+3. NAME, LOGO AND TRADEMARKS ARE PROTECTED — NO TRADEMARK GRANT
+   The name "SF Surf", its logo and visual identity belong to Leonardo /
+   ORNBUZZ (see TRADEMARK.md). This license grants NO trademark rights.
+   Forks and modified versions must use a different name and logo, must
+   not imply endorsement by SF Surf or its authors, and must not present
+   themselves as the official SF Surf. Referring to SF Surf by name to
+   state origin or compatibility truthfully is allowed.
 
 4. FORKS KEEP THE COMMITMENTS
    Modified versions must keep the same non-profit, anti-tracking, and
-   security commitments, keep this license and its conditions, and give
-   clear credit to the original SF Surf project.
+   security commitments, keep this license and its conditions in full,
+   state clearly that they are modified, and give clear credit to the
+   original SF Surf project and its authors.
 
-5. NO WARRANTY
-   SF Surf is provided "as is", without warranty of any kind. The
-   authors are not liable for any claim or damage arising from its use.
+5. CONTRIBUTIONS
+   Contributions to the original project are welcome under these same
+   terms. By contributing, you agree that your contribution is licensed
+   under this license, that you have the right to submit it, and that the
+   project may distribute it under these terms (see CONTRIBUTING.md and
+   the Developer Certificate of Origin sign-off required there).
+   Copyright in contributions stays with their authors unless assigned in
+   writing.
 
-Contributions to the original project are welcome under these same terms.
+6. TERMINATION
+   If you violate any condition of this license, your permission to use,
+   copy, modify and redistribute SF Surf ends automatically. You must
+   then stop distributing it and delete copies you distribute. Termination
+   does not affect the rights of people who received SF Surf from you in
+   compliance with this license before termination.
+
+7. NO WARRANTY
+   SF Surf is provided "as is", without warranty of any kind, express or
+   implied. The authors are not liable for any claim, damage or other
+   liability arising from its use, to the maximum extent permitted by law.
+
+8. INTERPRETATION
+   The English text governs. The Arabic summary below is provided for
+   convenience and does not change the meaning of the English text. If any
+   condition is held unenforceable, the remaining conditions stay in force.
 
 ---
 
-باختصار بالعربية: الاستعمال مجاني وغير تجاري. ممنوع بيع SF Surf أو دمجه
-مع برمجيات إعلانية أو خبيثة أو تجسسية، وممنوع جمع بيانات المستخدمين أو
-تتبّعهم أو بيعها، وممنوع استعماله في التصيّد أو سرقة الجلسات أو التجسس.
-اسم SF Surf وشعاره محميان: أي نسخة معدّلة تغيّر الاسم والشعار، وتحافظ على
-نفس الالتزامات غير الربحية وضد التتبّع والأمان، مع ذكر المشروع الأصلي.
-البرنامج مقدّم «كما هو» دون أي ضمان.
+باختصار بالعربية (ملخص توضيحي، النص الإنجليزي هو المرجع): الاستعمال مجاني
+وغير تجاري. ممنوع بيع SF Surf أو دمجه في منتج أو خدمة مدفوعة — البيع
+التجاري حق المشروع الأصلي (Leonardo / ORNBUZZ) فقط. ممنوع دمجه مع برمجيات
+إعلانية أو خبيثة أو تجسسية، وممنوع جمع بيانات المستخدمين أو تتبّعهم أو
+بيعها، وممنوع استعماله في التصيّد أو سرقة الجلسات أو التجسس. اسم SF Surf
+وشعاره محميان ولا تُمنح أي حقوق علامة تجارية: أي نسخة معدّلة تغيّر الاسم
+والشعار، وتحافظ على نفس الالتزامات غير الربحية وضد التتبّع والأمان، مع ذكر
+المشروع الأصلي. المساهمات تُقدَّم بنفس هذه الشروط. مخالفة أي شرط تُنهي
+الإذن تلقائياً. البرنامج مقدّم «كما هو» دون أي ضمان. المكونات الخارجية
+(انظر THIRD_PARTY_NOTICES.md وMicrosoft WebView2) تبقى تحت رخصها الخاصة.
