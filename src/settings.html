@@ -7,9 +7,9 @@ header h1{font-size:clamp(22px,4vw,34px);margin:0;overflow-wrap:anywhere}
 header .sub{color:#087a48;font-weight:600}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px}
 .navb{border:1px solid #cfe6d8;background:#fff;border-radius:999px;padding:9px 16px;cursor:pointer;font-weight:600;flex:0 1 auto}
-.navb:hover{border-color:#087a48}.navb.on{background:#087a48;color:#fff;border-color:#087a48}
+.navb .sf-ic{color:#087a48}.navb.on .sf-ic{color:#fff}.navb:hover{border-color:#087a48}.navb.on{background:#087a48;color:#fff;border-color:#087a48}
 #pc{background:rgba(255,255,255,.92);border:1px solid #dce9e0;border-radius:20px;box-shadow:0 18px 44px rgba(16,35,26,.10);padding:clamp(16px,3.5vw,32px);overflow-wrap:anywhere;word-break:break-word}
-#pc h2{margin:0 0 16px;font-size:clamp(20px,3.4vw,28px)}#pc h2 i{color:#d2203a;font-style:normal}
+#pc h2 .sf-ic{color:#087a48}#pc h2{margin:0 0 16px;font-size:clamp(20px,3.4vw,28px)}#pc h2 i{color:#d2203a;font-style:normal}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px}
 .card{background:#f4faf6;border:1px solid #d8e5dd;border-radius:14px;padding:16px 18px;min-width:0;overflow-wrap:anywhere}
 .card b{color:#087a48}.tag{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:700;white-space:nowrap}
@@ -39,15 +39,15 @@ img,svg{max-width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div class="wrap"><header><svg width="104" height="52" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><div><h1>SF <i style="color:#d2203a;font-style:normal">Surf</i></h1><div class="sub" id="sTitle"></div></div></header>
-<nav><button class="navb" data-p="sec">🛡 <span data-k="sec"></span></button>
-<button class="navb" data-p="lite">⚖ <span data-k="lite"></span></button>
-<button class="navb" data-p="bot">🤖 <span data-k="bot"></span></button>
-<button class="navb" data-p="open">ℹ <span data-k="open"></span></button>
-<button class="navb" data-p="upd">⬆ <span data-k="upd"></span></button>
-<button class="navb" data-p="ad">🚫 <span data-k="ad"></span></button>
-<button class="navb" data-p="hist">🕘 <span data-k="hist"></span></button>
-<button class="navb" data-p="dl">⬇ <span data-k="dl"></span></button>
-<button class="navb" data-p="lang">🌐 <span data-k="lang"></span></button></nav><main id="pc"></main></div>
+<nav><button class="navb" data-p="sec"><span data-icon="shield" data-size="17"></span> <span data-k="sec"></span></button>
+<button class="navb" data-p="lite"><span data-icon="feather" data-size="17"></span> <span data-k="lite"></span></button>
+<button class="navb" data-p="bot"><span data-icon="bot" data-size="17"></span> <span data-k="bot"></span></button>
+<button class="navb" data-p="open"><span data-icon="info" data-size="17"></span> <span data-k="open"></span></button>
+<button class="navb" data-p="upd"><span data-icon="update" data-size="17"></span> <span data-k="upd"></span></button>
+<button class="navb" data-p="ad"><span data-icon="ban" data-size="17"></span> <span data-k="ad"></span></button>
+<button class="navb" data-p="hist"><span data-icon="clock" data-size="17"></span> <span data-k="hist"></span></button>
+<button class="navb" data-p="dl"><span data-icon="download" data-size="17"></span> <span data-k="dl"></span></button>
+<button class="navb" data-p="lang"><span data-icon="globe" data-size="17"></span> <span data-k="lang"></span></button></nav><main id="pc"></main></div>
 <script>
 /*__I18N__*/
 const send=m=>window.ipc.postMessage(m),pc=document.getElementById('pc');
@@ -56,18 +56,18 @@ function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
 function showMenu(){show(curPanel||window.__panel||'sec')}
 const P={
-get sec(){return `<h2>${T.secH}</h2><div class="grid">
+get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <div class="card"><b>${T.secCard1}</b> <span class="tag real">${T.real}</span><ul><li>${T.sec1a}</li><li>${T.sec1b}</li><li>${T.sec1c}</li></ul></div>
 <div class="card"><b>${T.endSess}</b> <span class="tag sim">${T.sim}</span><p>${T.endSessP}</p><button class="big" onclick="endSessions()">${T.endNow}</button><p id="endmsg"></p></div>
 <div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div></div>`},
-get lite(){return `<h2>${T.liteH}</h2><div class="grid">
+get lite(){return `<h2>${sfIcon('feather',24)} ${T.liteH}</h2><div class="grid">
 <div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul><li>${T.liteSize}</li><li>${T.liteTabs} <b id="lc">0</b></li><li>${T.liteNoAds}</li></ul></div>
 <div class="card"><b>${T.liteMods}</b> <span class="tag sim">${T.est}</span><div id="mods"></div><p id="totline"></p></div></div>`},
-get bot(){return `<h2>${T.botH} <span class="tag sim" id="botmode">${T.modeLocal}</span></h2>
-<div class="chips"><button class="chip" data-qk="qSum">${T.chipSum}</button><button class="chip" data-qk="qTr">${T.chipTr}</button><button class="chip" data-qk="qOpen">${T.chipOpen}</button><button class="chip" data-qk="qSearch">${T.chipSearch}</button><button class="chip" data-qk="qWhat">${T.chipWhat}</button></div>
+get bot(){return `<h2>${sfIcon('bot',24)} ${T.botH} <span class="tag sim" id="botmode">${T.modeLocal}</span></h2>
+<div class="chips"><button class="chip" data-qk="qSum">${sfIcon('file',15)} ${T.chipSum}</button><button class="chip" data-qk="qTr">${sfIcon('globe',15)} ${T.chipTr}</button><button class="chip" data-qk="qOpen">${sfIcon('play',15)} ${T.chipOpen}</button><button class="chip" data-qk="qSearch">${sfIcon('search',15)} ${T.chipSearch}</button><button class="chip" data-qk="qWhat">${sfIcon('info',15)} ${T.chipWhat}</button></div>
 <div id="chat"></div>
 <div id="askrow"><input id="ask" placeholder="${T.askPh}"><button id="send">${T.sendBtn}</button></div>
-<details id="apibox"><summary>${T.apiTitle}</summary>
+<details id="apibox"><summary>${sfIcon('gear',16)} ${T.apiTitle}</summary>
 <small>${T.apiNote}</small>
 <div class="chips" id="provRow" style="margin-top:8px">
 <button class="chip prov" data-prov="anthropic">Muse · Anthropic</button>
@@ -83,24 +83,24 @@ get bot(){return `<h2>${T.botH} <span class="tag sim" id="botmode">${T.modeLocal
 <button class="chip" id="apiTest">${T.apiTest}</button>
 <button class="chip" id="apiDel">${T.apiDel}</button></div>
 <small id="apiMsg"></small></details>`},
-get upd(){return `<h2>${T.updH}</h2><div class="grid">
+get upd(){return `<h2>${sfIcon('update',24)} ${T.updH}</h2><div class="grid">
 <div class="card"><b>${T.upd}</b> <span class="tag real">${T.real}</span><p>SF Surf <b id="curv">0.1.0</b></p>
 <p id="updmsg"></p>
 <button class="big" id="updgo"></button>
 <p id="updnote"></p></div></div>`},
-get ad(){return `<h2>${T.adH}</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p>
-<div class="card" style="margin-bottom:8px"><b>🧠 <span id="adlearnT"></span></b> <span class="tag real" id="adlearnTag"></span>
+get ad(){return `<h2>${sfIcon('ban',24)} ${T.adH}</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p>
+<div class="card" style="margin-bottom:8px"><b><span data-icon="cpu" data-size="17"></span> <span id="adlearnT"></span></b> <span class="tag real" id="adlearnTag"></span>
 <p id="adlearnNote" style="line-height:1.7"></p>
 <p><b id="adrules">0</b> <span id="adrulesT"></span> · <b id="adlearnblocked">0</b> <span id="adlearnblockedT"></span></p>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="adreport"></button><button class="chip" id="adlearntoggle"></button><button class="chip" id="adreset"></button></div>
 <p id="adreportmsg"></p></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
-get hist(){return `<h2>${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
-get dl(){return `<h2>${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
-get lang(){return `<h2>${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
-get open(){return `<h2>${T.openH}</h2><div class="grid">
+get hist(){return `<h2>${sfIcon('clock',24)} ${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
+get dl(){return `<h2>${sfIcon('download',24)} ${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
+get lang(){return `<h2>${sfIcon('globe',24)} ${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
+get open(){return `<h2>${sfIcon('info',24)} ${T.openH}</h2><div class="grid">
 <div class="card"><b>${T.openPromise}</b><ul><li>${T.open1}</li><li>${T.open2}</li><li>${T.open3}</li></ul></div>
-<div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div class="card" style="margin-top:8px;text-align:center"><p style="line-height:1.7">${T.coffeeNote}</p><button class="big" id="coffee">${T.coffee}</button><p id="coffeemsg"></p></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`}};
+<div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div class="card" style="margin-top:8px;text-align:center"><p style="line-height:1.7">${T.coffeeNote}</p><button class="big" id="coffee">${sfIcon('coffee',17)} ${T.coffee}</button><p id="coffeemsg"></p></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`}};
 const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;send('settingspanel|'+p);document.title=(T[p]||'SF Surf')+' — SF Surf';document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.p==p));window.scrollTo(0,0);const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;pc.innerHTML=P[p];
@@ -127,14 +127,14 @@ document.getElementById('adlearnT').textContent=T.adLearn;
 document.getElementById('adlearnNote').textContent=T.adLearnNote;
 document.getElementById('adrulesT').textContent=T.adRules;
 document.getElementById('adlearnblockedT').textContent=T.adLearnBlocked;
-document.getElementById('adreport').textContent='🎯 '+T.adReport;
+document.getElementById('adreport').innerHTML=sfIcon('target',15)+' '+T.adReport;
 document.getElementById('adreport').onclick=()=>{document.getElementById('adreportmsg').textContent=T.adReporting;send('adreport')};
 document.getElementById('adlearntoggle').onclick=()=>send('adlearntoggle');
-document.getElementById('adreset').textContent='↺ '+T.adReset;
+document.getElementById('adreset').innerHTML=sfIcon('reset',15)+' '+T.adReset;
 document.getElementById('adreset').onclick=()=>{if(confirm(T.adResetQ))send('adreset')};
 send('adget')}
 if(p=='dl'){document.getElementById('dlnote').textContent=T.dlNote;
-const bf=document.getElementById('dlfolder');bf.textContent='📂 '+T.openFolder;bf.onclick=()=>send('dlfolder');
+const bf=document.getElementById('dlfolder');bf.innerHTML=sfIcon('folder',16)+' '+T.openFolder;bf.onclick=()=>send('dlfolder');
 const bs=document.getElementById('dlshow');bs.textContent=T.showInFolder;bs.onclick=()=>send('dlshow');
 const bo=document.getElementById('dlfile');bo.textContent=T.openFile;bo.onclick=()=>send('dlfile')}
 if(p=='hist'){const q=document.getElementById('hq');q.placeholder=T.histSearch;q.oninput=renderHist;
@@ -142,14 +142,14 @@ const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=
 send('histget');renderHist()}
 if(p=='open'){const cb=document.getElementById('coffee');
 if(!DONATE_URL){cb.disabled=true;cb.style.opacity='.55';cb.style.cursor='default';
-document.getElementById('coffeemsg').textContent=T.coffeeSoon}
+document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeSoon}
 else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
-function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);
+function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
-const w=document.getElementById('adwhite');if(w&&white)w.textContent='✔ '+T.adWhite;
-const lt=document.getElementById('adlearntoggle');if(lt)lt.textContent=learn?('✔ '+T.adLearnOn):('✕ '+T.adLearnOff);
+const w=document.getElementById('adwhite');if(w&&white)w.innerHTML=sfIcon('check',15)+' '+T.adWhite;
+const lt=document.getElementById('adlearntoggle');if(lt)lt.innerHTML=sfIcon(learn?'check':'x',15)+' '+(learn?T.adLearnOn:T.adLearnOff);
 const tag=document.getElementById('adlearnTag');if(tag){tag.textContent=learn?T.adOn:T.adOff;tag.className='tag '+(learn?'real':'sim')}
 const r=document.getElementById('adrules');if(r)r.textContent=rules||0;
 const lb=document.getElementById('adlearnblocked');if(lb)lb.textContent=learnBlocked||0}
@@ -165,7 +165,7 @@ const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;
 const b=document.createElement('button');b.className='chip';b.style.cssText='flex:1;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
 b.textContent=(h.title||h.url)+' — '+h.url;b.title=h.url+' · '+new Date(h.ts*1000).toLocaleString();
 b.onclick=()=>{send('histopen|'+h.url)};
-const x=document.createElement('button');x.className='chip';x.textContent='✕';
+const x=document.createElement('button');x.className='chip';x.innerHTML=sfIcon('x',13);
 x.title=T.delHist;x.onclick=()=>{HIST=HIST.filter(e=>e.ts!=h.ts);renderHist();send('histdel|'+h.ts)};
 row.append(b,x);box.append(row)}}
 function applyLang(){document.querySelectorAll('[data-k]').forEach(e=>{if(T[e.dataset.k])e.textContent=T[e.dataset.k]});
@@ -222,7 +222,7 @@ send('translate|'+sel.slice(0,1500));
 setBot(t,T.trOpened+'\n«'+sel.slice(0,200)+(sel.length>200?'…':'')+'»');return}
 const text=(d.text||'').trim();
 if(text.length<80){setBot(t,T.noText);return}
-if(apiCfg().key){try{setBot(t,'📄 '+d.title+'\n'+await apiChat([SYS(),{role:'user',content:T.sumPrompt+'\n'+text.slice(0,8000)}]));return}catch(e){}}
+if(apiCfg().key){try{setBot(t,d.title+'\n'+await apiChat([SYS(),{role:'user',content:T.sumPrompt+'\n'+text.slice(0,8000)}]));return}catch(e){}}
 setBot(t,T.sumLabel.replace('{title}',d.title)+'\n'+localSummary(text))}
 function bubble(who,label,text){const ch=document.getElementById('chat');if(!ch)return null;
 const d=document.createElement('div');d.className='bub '+who;

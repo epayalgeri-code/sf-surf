@@ -20,23 +20,23 @@ input{flex:1;font:inherit;padding:13px 18px;border-radius:999px;border:2px solid
 button.go{background:#087a48;color:#fff;border:0;border-radius:999px;padding:13px 26px;font:inherit;font-weight:700;cursor:pointer}
 .grid{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px;padding:0 16px}
 .tile{width:128px;padding:20px 6px;background:#fff;border:1px solid #d8e5dd;border-radius:18px;cursor:pointer;font:inherit;box-shadow:0 4px 16px #087a4814}
-.tile:hover{border-color:#087a48;transform:translateY(-3px)}.tile b{display:block;font-size:30px;margin-bottom:6px}
+.tile:hover{border-color:#087a48;transform:translateY(-3px)}.tile b{display:block;margin-bottom:8px;color:#087a48}.tile:nth-child(even) b{color:#d2203a}
 .tile span{font-weight:600}.foot{margin-top:44px;color:#678;font-size:14px}.foot b{color:#d2203a}
 </style><div style="margin-top:9vh"><svg width="230" height="115" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg></div><h1>SF <i>Surf</i></h1>
-<div class="tag" id="tagline">متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤</div>
+<div class="tag" id="tagline">متصفح خفيف آمن غير ربحي</div>
 <p class="sub" id="sub">في خدمة الناس — لا إعلانات، لا تتبع، لا بيع بيانات.</p>
 <form onsubmit="event.preventDefault();ipc.postMessage('search|'+q.value)"><input id=q placeholder="ابحث أو اكتب عنواناً…" autofocus><button class=go id="go">ابحث</button></form>
 <div class="grid">
-<button class=tile onclick="ipc.postMessage('open|https://www.google.com')"><b>🔎</b><span>Google</span></button>
-<button class=tile onclick="ipc.postMessage('open|https://www.youtube.com')"><b>▶️</b><span>YouTube</span></button>
-<button class=tile onclick="ipc.postMessage('open|https://www.bing.com')"><b>🅱️</b><span>Bing</span></button>
-<button class=tile onclick="ipc.postMessage('open|https://ar.wikipedia.org')"><b>📚</b><span>Wikipedia</span></button>
-<button class=tile onclick="ipc.postMessage('open|https://ornbuzz.com')"><b>📣</b><span>ORNBUZZ</span></button>
+<button class=tile onclick="ipc.postMessage('open|https://www.google.com')"><b data-icon="search" data-size="34"></b><span>Google</span></button>
+<button class=tile onclick="ipc.postMessage('open|https://www.youtube.com')"><b data-icon="play" data-size="34"></b><span>YouTube</span></button>
+<button class=tile onclick="ipc.postMessage('open|https://www.bing.com')"><b data-icon="globe" data-size="34"></b><span>Bing</span></button>
+<button class=tile onclick="ipc.postMessage('open|https://ar.wikipedia.org')"><b data-icon="book" data-size="34"></b><span>Wikipedia</span></button>
+<button class=tile onclick="ipc.postMessage('open|https://ornbuzz.com')"><b data-icon="mega" data-size="34"></b><span>ORNBUZZ</span></button>
 </div>
 <p class="foot" id="foot">كل موقع يفتح داخل <b>SF Surf</b> نفسه، في تبويب حقيقي — بلا إطارات وبلا نوافذ خارجية.</p>
 <script>/*__I18N__*/
 function applyLang(){document.title=T.homeTitle+' — SF Surf';
-document.getElementById('tagline').textContent=T.tagline;document.getElementById('sub').textContent=T.sub;
+document.getElementById('tagline').innerHTML=sfIcon('feather',19,'#087a48')+' '+sfIcon('shield',19,'#d2203a')+' '+sfIcon('heart',18,'#d2203a')+' '+T.tagline;sfHydrate();document.getElementById('sub').textContent=T.sub;
 document.getElementById('q').placeholder=T.searchPh;document.getElementById('go').textContent=T.search;
 document.getElementById('foot').textContent=T.foot}
 function setLang(l){setLangBase(l);applyLang()}
