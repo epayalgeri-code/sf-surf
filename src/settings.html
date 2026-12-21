@@ -50,6 +50,7 @@ html.dark a{color:#4ade9e}
 <div class="wrap"><header><svg width="104" height="52" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><div><h1>SF <i style="color:#d2203a;font-style:normal">Surf</i></h1><div class="sub" id="sTitle"></div></div></header>
 <nav><button class="navb" data-p="sec"><span data-icon="shield" data-size="17"></span> <span data-k="sec"></span></button>
 <button class="navb" data-p="perm"><span data-icon="key" data-size="17"></span> <span data-k="perm"></span></button>
+<button class="navb" data-p="vpn"><span data-icon="vpn" data-size="17"></span> <span data-k="vpn"></span></button>
 <button class="navb" data-p="lite"><span data-icon="feather" data-size="17"></span> <span data-k="lite"></span></button>
 <button class="navb" data-p="bot"><span data-icon="bot" data-size="17"></span> <span data-k="bot"></span></button>
 <button class="navb" data-p="open"><span data-icon="info" data-size="17"></span> <span data-k="open"></span></button>
@@ -78,6 +79,16 @@ get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="cktoggle3p"></button><button class="chip" id="cktoggleclose"></button><button class="chip" id="ckwhite"></button><button class="big" id="ckclear"></button></div>
 <p id="ckmsg"></p><p id="ckwhitelist" style="line-height:1.7"></p><small>${T.ckLimit}</small></div></div>`},
 get perm(){return `<h2>${sfIcon('key',24)} ${T.permH}</h2><div class="card"><b>${T.permH}</b> <span class="tag real">${T.real}</span><p>${T.permNote}</p><div id="permlist"></div><div style="margin-top:10px"><button class="chip" id="permclear"></button></div></div>`},
+get vpn(){return `<h2>${sfIcon('vpn',24)} ${T.vpnH}</h2><p>${T.vpnNote}</p><div class="grid">
+<div class="card"><b>${sfIcon('shield',17)} ${T.vpnFree}</b> <span class="tag sim">${T.vpnTemp}</span><p>${T.vpnFreeNote}</p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="vpndl"></button><button class="chip" id="vpnsite"></button></div></div>
+<div class="card"><b>${sfIcon('vpn',17)} ${T.vpnOwn}</b> <span class="tag real">${T.real}</span><p>${T.vpnOwnNote}</p>
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+<select id="vpnscheme" style="border:1px solid #d8e5dd;border-radius:999px;padding:8px 12px;background:#fff"><option value="socks5">SOCKS5</option><option value="http">HTTP</option></select>
+<input id="vpnhost" dir="ltr" style="flex:1;min-width:140px;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px">
+<input id="vpnport" dir="ltr" inputmode="numeric" style="width:90px;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="big" id="vpnsave"></button><button class="chip" id="vpnoff"></button></div>
+<p id="vpnstate"></p></div></div>`},
 get lite(){return `<h2>${sfIcon('feather',24)} ${T.liteH}</h2><div class="grid">
 <div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul>
 <li>${T.liteRam}: <b id="lram">…</b> MB</li>
@@ -141,6 +152,16 @@ get open(){return `<h2>${sfIcon('info',24)} ${T.openH}</h2><div class="grid">
 const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;send('settingspanel|'+p);document.title=(T[p]||'SF Surf')+' — SF Surf';document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.p==p));window.scrollTo(0,0);const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;pc.innerHTML=P[p];
+if(p=='vpn'){const dl=document.getElementById('vpndl');dl.innerHTML=sfIcon('download',15)+' '+T.vpnDl;
+dl.onclick=()=>send('open|https://protonvpn.com/download-windows');
+const st=document.getElementById('vpnsite');st.innerHTML=sfIcon('ext',15)+' '+T.vpnSite;
+st.onclick=()=>send('open|https://protonvpn.com/free-vpn/windows');
+document.getElementById('vpnhost').placeholder=T.vpnHost;
+document.getElementById('vpnport').placeholder=T.vpnPort;
+const sv=document.getElementById('vpnsave');sv.innerHTML=sfIcon('check',15)+' '+T.vpnSave;
+sv.onclick=()=>send('vpnset|'+document.getElementById('vpnscheme').value+'|'+document.getElementById('vpnhost').value.trim()+'|'+document.getElementById('vpnport').value.trim());
+const off=document.getElementById('vpnoff');off.innerHTML=sfIcon('x',15)+' '+T.vpnOffBtn;
+off.onclick=()=>send('vpnoff');send('vpnget')}
 if(p=='lite'){document.getElementById('lc').textContent=tabCount;
 const lm=document.getElementById('litemeasure');lm.innerHTML=sfIcon('cpu',15)+' '+T.liteMeasure;lm.onclick=()=>send('liteget');
 const sn=document.getElementById('sleepnow');sn.innerHTML=sfIcon('moon',15)+' '+T.sleepNow;sn.onclick=()=>send('sleepnow');
@@ -209,6 +230,15 @@ document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeS
 else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
+function setVpn(d){const st=document.getElementById('vpnstate');if(!st)return;
+const fmt=c=>c.scheme+'://'+c.host+':'+c.port;
+if(d.saved){document.getElementById('vpnscheme').value=d.saved.scheme;
+document.getElementById('vpnhost').value=d.saved.host;
+document.getElementById('vpnport').value=d.saved.port}
+st.textContent=d.err?T.vpnInvalid
+:d.saved&&d.active&&fmt(d.saved)==fmt(d.active)?T.vpnActive.replace('{x}',fmt(d.active))
+:d.saved?T.vpnSavedRestart.replace('{x}',fmt(d.saved))
+:d.active?T.vpnSavedRestart.replace('{x}',T.vpnNone):T.vpnNone}
 function setGuard(on){const b=document.getElementById('guardtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);const t=document.getElementById('guardtag');if(t){t.textContent=on?T.adOn:T.adOff;t.className='tag '+(on?'real':'sim')}}
 function setCookies(block,clearClose,whiteCur,stripped,whiteList){
 const b=document.getElementById('cktoggle3p');if(b)b.innerHTML=sfIcon(block?'check':'x',15)+' '+T.ckBlock+': '+(block?T.adOn:T.adOff);

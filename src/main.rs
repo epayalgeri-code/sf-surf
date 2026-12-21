@@ -1,13 +1,50 @@
 #![windows_subsystem = "windows"]
 use serde_json::json;
 use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy}, platform::windows::WindowBuilderExtWindows, window::{Window, WindowBuilder}};
-use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
+use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool }
-const PANELS: &[&str] = &["sec","perm","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
+const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
+// ---- VPN (0.1.23, مؤقت وبصدق) ----
+// Proton Free خدمة خارجية رسمية: SF Surf ما يستعملش سيرفرات Proton وما
+// عندوش شراكة مخفية — غير زر للصفحة/التطبيق الرسمي. الدمج الحقيقي الخفيف
+// دروك هو بروكسي المستخدم (SOCKS5/HTTP تاع VPN خدام عندو) يتطبق من
+// الإقلاع على كل WebView؛ التبديل يحتاج إعادة تشغيل. مفاتيح WireGuard
+// ما تتخزنش: النفق نفسه يحتاج driver/صلاحيات وتخزين مشفر وkill-switch
+// مقاس، وهادا ما كملش — ما نزيفوش.
+type VpnCfg = Option<(String, String, String)>; // (scheme, host, port)
+fn valid_vpn(scheme: &str, host: &str, port: &str) -> VpnCfg {
+    if !["socks5", "http"].contains(&scheme) { return None; }
+    let port_n: u32 = port.parse().ok()?;
+    if port_n == 0 || port_n > 65535 { return None; }
+    let h = host.trim().to_lowercase();
+    if h.is_empty() || h.len() > 253 || h.starts_with(['.', '-']) || h.ends_with(['.', '-'])
+        || h.contains("..") || !h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+        return None;
+    }
+    if h.split('.').any(|l| l.is_empty() || l.len() > 63 || l.starts_with('-') || l.ends_with('-')) { return None; }
+    Some((scheme.into(), h, port_n.to_string()))
+}
+fn parse_vpn(text: &str) -> VpnCfg {
+    let f: Vec<&str> = text.trim().split('|').collect();
+    if f.len() == 3 { valid_vpn(f[0], f[1], f[2]) } else { None }
+}
+fn vpn_proxy(cfg: &VpnCfg) -> Option<ProxyConfig> {
+    cfg.as_ref().map(|(scheme, host, port)| {
+        let ep = ProxyEndpoint { host: host.clone(), port: port.clone() };
+        if scheme == "http" { ProxyConfig::Http(ep) } else { ProxyConfig::Socks5(ep) }
+    })
+}
+fn vpn_js(saved: &VpnCfg, active: &VpnCfg, err: bool) -> String {
+    let pack = |c: &VpnCfg| match c {
+        Some((s, h, p)) => json!({"scheme": s, "host": h, "port": p}),
+        None => serde_json::Value::Null,
+    };
+    format!("setVpn({})", json!({"saved": pack(saved), "active": pack(active), "err": err}))
+}
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
 fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
 
@@ -612,7 +649,7 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm, vpn: &VpnCfg) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
@@ -621,8 +658,10 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     let panel = settings_panel(url).unwrap_or("");
     let is_settings = !panel.is_empty();
     let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__guardOn={guard_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { String::new() } else { format!("{AD_SCRIPT}{GUARD_SCRIPT}") });
-    let builder = WebViewBuilder::new_with_web_context(ctx)
-        .with_bounds(rect(w, 0.0, y))
+    let mut builder = WebViewBuilder::new_with_web_context(ctx)
+        .with_bounds(rect(w, 0.0, y));
+    if let Some(px) = vpn_proxy(vpn) { builder = builder.with_proxy_config(px); }
+    let builder = builder
         .with_initialization_script(&init)
         // Les sites ne peuvent envoyer que ces quatre commandes.
         .with_ipc_handler(move |r| {
@@ -1014,10 +1053,15 @@ fn main() {
     let mut lang = std::fs::read_to_string(&lang_file).unwrap_or_default().trim().to_string();
     if !["ar", "fr", "en", "zh", "es", "de", "tr"].contains(&lang.as_str()) { lang = "ar".into(); }
     let mut ctx = WebContext::new(Some(dir.clone()));
+    // VPN تاع المستخدم: يقرا قبل أول WebView ويتطبق على الكل من الإقلاع.
+    let vpn_file = dir.join("vpn.txt");
+    let mut saved_vpn: VpnCfg = parse_vpn(&std::fs::read_to_string(&vpn_file).unwrap_or_default());
+    let active_vpn: VpnCfg = saved_vpn.clone();
     let a = p.clone();
-    let ui = WebViewBuilder::new_with_web_context(&mut ctx).with_bounds(rect(&w, 0.0, 0.0)).with_html(html(include_str!("ui.html")))
-        .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); })
-        .build_as_child(&w).expect("Le runtime WebView2 est requis");
+    let mut ui_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_bounds(rect(&w, 0.0, 0.0)).with_html(html(include_str!("ui.html")))
+        .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); });
+    if let Some(px) = vpn_proxy(&active_vpn) { ui_builder = ui_builder.with_proxy_config(px); }
+    let ui = ui_builder.build_as_child(&w).expect("Le runtime WebView2 est requis");
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
         if let Some(d) = exe.parent() { let _ = std::fs::remove_file(d.join("WebView2Loader.dll.old")); }
@@ -1508,6 +1552,21 @@ fn main() {
                         }
                         perm_finish(&perm, &ui);
                     }
+                    "vpnget" => { panel_js(&tabs, &popup, &vpn_js(&saved_vpn, &active_vpn, false)); }
+                    "vpnset" => {
+                        let f: Vec<&str> = arg.split('|').collect();
+                        let cfg = if f.len() == 3 { valid_vpn(f[0], f[1], f[2]) } else { None };
+                        let err = cfg.is_none();
+                        if let Some((s, h, po)) = &cfg {
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(&vpn_file, format!("{s}|{h}|{po}"));
+                            saved_vpn = cfg.clone();
+                        }
+                        panel_js(&tabs, &popup, &vpn_js(&saved_vpn, &active_vpn, err)); }
+                    "vpnoff" => { saved_vpn = None;
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&vpn_file, "off");
+                        panel_js(&tabs, &popup, &vpn_js(&saved_vpn, &active_vpn, false)); }
                     "permget" => { panel_js(&tabs, &popup, &perm_list_js(&perm)); }
                     "permset" => {
                         let f: Vec<&str> = arg.split('|').collect();
@@ -1572,10 +1631,11 @@ fn main() {
                                     .with_inner_size(LogicalSize::new(320.0, 820.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
-                                    if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
+                                    let mut pop_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
                                         .with_html(html(include_str!("popup.html")))
-                                        .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); })
-                                        .build(&pw) { popup = Some((pw, pv)); }
+                                        .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); });
+                                    if let Some(px) = vpn_proxy(&active_vpn) { pop_builder = pop_builder.with_proxy_config(px); }
+                                    if let Ok(pv) = pop_builder.build(&pw) { popup = Some((pw, pv)); }
                                 }
                             }
                             if let Some((pw, pv)) = &popup {
@@ -1625,7 +1685,7 @@ fn main() {
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
-                               "https://www.facebook.com", "https://github.com", "https://buymeacoffee.com", "https://www.buymeacoffee.com"]
+                               "https://www.facebook.com", "https://github.com", "https://buymeacoffee.com", "https://www.buymeacoffee.com", "https://protonvpn.com"]
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => open = Some(arg.into()),
                     "search" if !arg.trim().is_empty() => open = Some(address(arg)),
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }
@@ -1659,7 +1719,7 @@ fn main() {
             let mut opens = vec![u];
             if restoring { opens.extend(restore_urls.drain(..)); }
             let first_new = tabs.len();
-            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark, perm.clone()) {
+            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark, perm.clone(), &active_vpn) {
                 if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
