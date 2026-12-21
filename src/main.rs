@@ -639,6 +639,15 @@ fn main() {
     let mut dark = std::fs::read_to_string(&theme_file).map(|v| v.trim() == "dark").unwrap_or(false);
     let restore_file = dir.join("restore.txt");
     let mut restore_on = std::fs::read_to_string(&restore_file).map(|v| v.trim() != "off").unwrap_or(true);
+    // راحة الإنسان: مؤقّت محلي فقط، بلا أي جمع بيانات. الافتراضي 4 سوايع،
+    // المستخدم يختار المدة أو يوقفو من الإعدادات (rest.txt: الدقائق، 0=إيقاف).
+    let rest_file = dir.join("rest.txt");
+    let mut rest_mins: u64 = std::fs::read_to_string(&rest_file).ok()
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|m| [0, 1, 5, 30, 60, 120, 240, 420].contains(m)).unwrap_or(240);
+    let mut rest_since = std::time::Instant::now();
+    let mut rest_deadline = rest_since + std::time::Duration::from_secs(rest_mins * 60);
+    let mut rest_shown = false;
     let session_file = dir.join("session.json");
     let mut restore_urls: Vec<String> = vec![]; let mut restore_active = 0usize; let mut restoring = false;
     if restore_on {
@@ -671,6 +680,17 @@ fn main() {
 
     el.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
+        // راحة الإنسان: نستيقظ عند الموعد فقط (خفيف)، إشعار لطيف قابل
+        // للتأجيل/الإغلاق، أبداً ما يُفرض على المستخدم.
+        if rest_mins > 0 && !rest_shown {
+            if std::time::Instant::now() >= rest_deadline {
+                rest_shown = true;
+                let elapsed = (rest_since.elapsed().as_secs() / 60).max(1);
+                let _ = ui.evaluate_script(&format!("restShow({elapsed})"));
+            } else {
+                *flow = ControlFlow::WaitUntil(rest_deadline);
+            }
+        }
         let mut open: Option<String> = None;
         match event {
             Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == w.id() => {
@@ -871,6 +891,26 @@ fn main() {
                         if !restore_on { let _ = std::fs::remove_file(&session_file); }
                         else { save_session(&tabs, active, &dir, &session_file, true); }
                         panel_js(&tabs, &popup, &format!("setThemeState({dark},{restore_on})")); }
+                    "restget" => { panel_js(&tabs, &popup, &format!("setRest({rest_mins})")); }
+                    "restset" => {
+                        let m: u64 = arg.parse().unwrap_or(240);
+                        if [0, 1, 5, 30, 60, 120, 240, 420].contains(&m) {
+                            rest_mins = m; rest_shown = false;
+                            rest_since = std::time::Instant::now();
+                            rest_deadline = rest_since + std::time::Duration::from_secs(m * 60);
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(&rest_file, m.to_string());
+                            let _ = ui.evaluate_script("restHide()");
+                            if m > 0 { *flow = ControlFlow::WaitUntil(rest_deadline); }
+                        }
+                        panel_js(&tabs, &popup, &format!("setRest({rest_mins})")); }
+                    "restsnooze" => { rest_shown = false;
+                        rest_deadline = std::time::Instant::now() + std::time::Duration::from_secs(30 * 60);
+                        if rest_mins > 0 { *flow = ControlFlow::WaitUntil(rest_deadline); } }
+                    "restdismiss" => { rest_shown = false;
+                        rest_since = std::time::Instant::now();
+                        rest_deadline = rest_since + std::time::Duration::from_secs(rest_mins * 60);
+                        if rest_mins > 0 { *flow = ControlFlow::WaitUntil(rest_deadline); } }
                     "favget" => { panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites))); }
                     "favtoggle" => { let url = current_url();
                         if url.starts_with("http") {

@@ -23,6 +23,11 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 @keyframes up{from{opacity:0;transform:translateY(-6px)}}
 #upd button{border:0;padding:3px 10px;border-radius:999px;font-weight:700}
 #updDl{background:#fff;color:#087a48}#updLater{background:transparent;color:#fff;padding:3px 6px}
+#rest{display:none;align-items:center;gap:6px;background:#fff;color:#10231a;border:1.5px solid #087a48;border-radius:999px;padding:4px 6px 4px 12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px #087a4840;animation:up .35s cubic-bezier(.22,1,.36,1);max-width:46%}
+#restTx{overflow:hidden;text-overflow:ellipsis}
+#rest button{border:0;padding:3px 10px;border-radius:999px;font-weight:700}
+#restSnooze{background:#087a48;color:#fff}#restOk{background:#eef4f0;color:#087a48}
+html.dark #rest{background:#16241c!important;color:#e8f2ec!important}
 html.dark body{background:#0d1712!important;color:#e8f2ec!important}
 html.dark button,html.dark input,html.dark .card,html.dark #pc,html.dark #card,html.dark .tile,html.dark .chip,html.dark .navb{background:#16241c!important;color:#e8f2ec!important;border-color:#2a4436!important}
 html.dark #top{background:linear-gradient(#122019,#0d1712)}
@@ -36,7 +41,7 @@ html.dark a{color:#4ade9e}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div id="top">
-<div id="tabsrow"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span data-icon="update" data-size="15"></span><span id="updTx">كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)" data-icon="plus" data-size="16"></button></div>
+<div id="tabsrow"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span data-icon="update" data-size="15"></span><span id="updTx">كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><span id="rest"><span data-icon="leaf" data-size="15"></span><span id="restTx"></span><button id="restSnooze"></button><button id="restOk"></button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)" data-icon="plus" data-size="16"></button></div>
 <div id="bar"><button id="back" title="رجوع"></button><button id="fwd" title="تقدم"></button><button id="reload" title="تحديث" data-icon="reload" data-size="16"></button><button id="stop" title="إيقاف" data-icon="x" data-size="15"></button><input id="url" placeholder="العنوان أو البحث…"><button id="favb" title="المفضلة" data-icon="star" data-size="17"></button><button id="pipb" title="فيديو عائم PiP" data-icon="pip" data-size="17"></button><button id="dots" title="القائمة" data-icon="dots" data-size="17"></button></div>
 </div>
 <div id="load"></div><div id="dltoast"><span id="dltx"></span><button id="dlshowb"></button><button id="dlopenb"></button><button id="dlx" data-icon="x" data-size="14"></button></div>
@@ -61,6 +66,16 @@ dots.onclick=()=>{const r=dots.getBoundingClientRect();send('menu|'+Math.round(r
 document.getElementById('pipb').onclick=()=>send('pip');
 document.getElementById('favb').onclick=()=>send('favtoggle');
 function setThemeState(dark){sfSetTheme(dark)}
+let restMins=0;
+function restDur(m){return m<60?m+' '+T.restMin:m==60?'1 '+T.restHour:(m/60)+' '+T.restHours}
+function restShow(m){restMins=m;const e=document.getElementById('rest');
+document.getElementById('restTx').textContent=T.restMsg.replace('{t}',restDur(m));
+document.getElementById('restTx').title=T.restMsg.replace('{t}',restDur(m));
+document.getElementById('restSnooze').textContent=T.restSnooze;
+document.getElementById('restOk').textContent=T.restOk;e.style.display='flex'}
+function restHide(){document.getElementById('rest').style.display='none'}
+document.getElementById('restSnooze').onclick=()=>{restHide();send('restsnooze')};
+document.getElementById('restOk').onclick=()=>{restHide();send('restdismiss')};
 function setDots(on){dots.classList.toggle('on',!!on)}
 addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
 let updTag='',updBusy=false,updMode='update',needsInstall=false;
@@ -70,7 +85,7 @@ q('new').title=T.newTab;q('back').title=T.back;q('fwd').title=T.fwd;q('reload').
 u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;q('favb').title=T.fav;
 if(!updBusy)q('updTx').textContent=updMode=='install'?T.updTemp:updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=updMode=='install'?T.updInstallBtn:T.ok;q('updLater').textContent=T.later;
 const rtl=LANG=='ar';q('back').innerHTML=sfIcon(rtl?'chevR':'chevL',16);q('fwd').innerHTML=sfIcon(rtl?'chevL':'chevR',16)}
-function setLang(l){setLangBase(l);applyLang();if(dlState&&document.getElementById('dltoast').style.display=='flex'){if(dlState[0]=='start')dlStart(dlState[1]);else dlDone(dlState[1],dlState[2])}renderLast()}
+function setLang(l){setLangBase(l);applyLang();if(document.getElementById('rest').style.display=='flex')restShow(restMins);if(dlState&&document.getElementById('dltoast').style.display=='flex'){if(dlState[0]=='start')dlStart(dlState[1]);else dlDone(dlState[1],dlState[2])}renderLast()}
 try{applyLang()}catch(e){}
 let dlTimer=null,dlState=null;
 function dlShow(tx,btns,ic){const e=document.getElementById('dltoast');const d=document.getElementById('dltx');d.innerHTML=ic?sfIcon(ic,16)+' ':'';d.append(document.createTextNode(tx));

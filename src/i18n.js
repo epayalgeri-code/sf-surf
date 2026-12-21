@@ -55,6 +55,28 @@ es:{night:'Modo nocturno',nightD:'Aspecto oscuro que descansa la vista',look:'Ap
 de:{night:'Nachtmodus',nightD:'Augenschonendes dunkles Aussehen',look:'Aussehen',nightH:'Nachtmodus',nightNote:'Deine Wahl wird auf deinem Gerät gespeichert und auf Oberfläche, Startseite, Einstellungen und Menü angewendet. Websites mit Dunkelmodus folgen.',fav:'Favoriten',favD:'Deine gespeicherten Seiten, nur lokal',favH:'Favoriten',favAdd:'Aktuelle Seite hinzufügen/entfernen',favEmpty:'Noch keine Favoriten. Öffne eine Seite und tippe auf den Stern.',favNote:'Favoriten werden nur lokal auf deinem Gerät gespeichert. Der Stern in der Leiste fügt die aktuelle Seite hinzu oder entfernt sie.',restore:'Sitzung wiederherstellen',restoreNote:'Beim erneuten Öffnen von SF Surf kommen deine Tabs zurück. Optional, lokal gespeichert.'},
 tr:{night:'Gece modu',nightD:'Göz yormayan koyu görünüm',look:'Görünüm',nightH:'Gece modu',nightNote:'Seçimin cihazında saklanır; arayüze, ana sayfaya, ayarlara ve menüye uygulanır. Koyu modu destekleyen siteler de uyar.',fav:'Favoriler',favD:'Kaydedilen sitelerin, yalnızca yerel',favH:'Favoriler',favAdd:'Geçerli siteyi ekle/kaldır',favEmpty:'Henüz favori yok. Bir site açıp yıldıza dokun.',favNote:'Favoriler yalnızca cihazında yerel saklanır. Araç çubuğundaki yıldız geçerli siteyi ekler veya kaldırır.',restore:'Oturumu geri yükle',restoreNote:'SF Surf yeniden açıldığında açık sekmelerin geri gelir. İsteğe bağlı, yerel saklanır.'}};
 for(const l in I18N7)Object.assign(I18N[l],I18N7[l]);T=I18N[LANG];
+// راحة الإنسان — rest reminder (0.1.16), all seven languages.
+const I18N8={
+ar:{rest:'راحة الإنسان',restNote:'إشعار لطيف بعد استعمال متواصل طويل: استخدمت الحاسوب بزاف، يليق تريح شوية من الإنترنت وتعيش حياتك. اختياري تماماً، بلا إجبار وبلا جمع بيانات — المؤقّت محلي على جهازك فقط. اختر المدة أو أوقفو.',restMsg:'استخدمت الحاسوب {t} — يليق تريح شوية وتعيش حياتك',restSnooze:'ذكّرني بعد 30 دقيقة',restOk:'حسناً، نكمل',restOff:'إيقاف',restMin:'دقيقة',restHour:'ساعة',restHours:'سوايع'},
+fr:{rest:'Repos humain',restNote:'Un rappel doux après une longue utilisation continue : vous avez beaucoup utilisé l’ordinateur, reposez-vous un peu loin d’internet et vivez votre vie. Entièrement optionnel, jamais forcé, aucune collecte de données — le minuteur est local, sur votre appareil seulement. Choisissez la durée ou désactivez.',restMsg:'Vous utilisez l’ordinateur depuis {t} — reposez-vous un peu et vivez votre vie',restSnooze:'Me le rappeler dans 30 min',restOk:'D’accord, je continue',restOff:'Désactivé',restMin:'min',restHour:'heure',restHours:'heures'},
+en:{rest:'Human rest',restNote:'A gentle reminder after long continuous use: you have used the computer a lot, take a little rest from the internet and live your life. Entirely optional, never forced, no data collection — the timer is local, on your device only. Choose the interval or turn it off.',restMsg:'You have been on the computer for {t} — take a little rest and live your life',restSnooze:'Remind me in 30 min',restOk:'OK, continue',restOff:'Off',restMin:'min',restHour:'hour',restHours:'hours'},
+zh:{rest:'人体休息',restNote:'长时间连续使用后的温和提醒：您已经使用电脑很久了，休息一下，远离互联网，过自己的生活。完全可选，绝不强制，不收集任何数据——计时器仅在您的设备本地运行。选择间隔或关闭。',restMsg:'您已经使用电脑 {t} — 休息一下，过自己的生活',restSnooze:'30 分钟后再提醒我',restOk:'好的，继续',restOff:'关闭',restMin:'分钟',restHour:'小时',restHours:'小时'},
+es:{rest:'Descanso humano',restNote:'Un recordatorio suave tras un uso continuo largo: has usado mucho el ordenador, descansa un poco de internet y vive tu vida. Totalmente opcional, nunca forzado, sin recopilación de datos: el temporizador es local, solo en tu dispositivo. Elige el intervalo o desactívalo.',restMsg:'Llevas {t} en el ordenador — descansa un poco y vive tu vida',restSnooze:'Recuérdame en 30 min',restOk:'Vale, sigo',restOff:'Desactivado',restMin:'min',restHour:'hora',restHours:'horas'},
+de:{rest:'Menschliche Pause',restNote:'Eine sanfte Erinnerung nach langer ununterbrochener Nutzung: Du hast den Computer viel benutzt, ruh dich ein wenig vom Internet aus und lebe dein Leben. Ganz optional, nie erzwungen, keine Datensammlung — der Timer läuft lokal, nur auf deinem Gerät. Wähle das Intervall oder schalte es aus.',restMsg:'Du bist seit {t} am Computer — ruh dich ein wenig aus und lebe dein Leben',restSnooze:'In 30 Min. erinnern',restOk:'OK, weiter',restOff:'Aus',restMin:'Min.',restHour:'Stunde',restHours:'Stunden'},
+tr:{rest:'İnsan dinlenmesi',restNote:'Uzun kesintisiz kullanımdan sonra nazik bir hatırlatma: bilgisayarı çok kullandın, internetten biraz uzaklaşıp dinlen ve hayatını yaşa. Tamamen isteğe bağlı, asla zorunlu değil, veri toplama yok — zamanlayıcı yereldir, yalnızca cihazında. Aralığı seç veya kapat.',restMsg:'{t} bilgisayardasın — biraz dinlen ve hayatını yaşa',restSnooze:'30 dk sonra hatırlat',restOk:'Tamam, devam',restOff:'Kapalı',restMin:'dk',restHour:'saat',restHours:'saat'}};
+for(const l in I18N8)Object.assign(I18N[l],I18N8[l]);T=I18N[LANG];
+
+// Credit (0.1.16), all seven languages.
+const I18N9={
+ar:{credit:'طوّره فؤاد، من الجزائر'},
+fr:{credit:'Développé par Fouad, d’Algérie'},
+en:{credit:'Developed by Fouad, from Algeria'},
+zh:{credit:'由来自阿尔及利亚的 Fouad 开发'},
+es:{credit:'Desarrollado por Fouad, de Argelia'},
+de:{credit:'Entwickelt von Fouad, aus Algerien'},
+tr:{credit:'Cezayir’den Fouad tarafından geliştirildi'}};
+for(const l in I18N9)Object.assign(I18N[l],I18N9[l]);T=I18N[LANG];
+
 function sfSetTheme(dark){try{document.documentElement.classList.toggle('dark',!!dark);document.documentElement.style.colorScheme=dark?'dark':'light';localStorage.setItem('sfdark',dark?'1':'0')}catch(e){}}
 try{sfSetTheme(window.__dark!==undefined?window.__dark:localStorage.getItem('sfdark')=='1')}catch(e){}
 
@@ -94,6 +116,7 @@ ext:'<path d="M14 4h6v6"/><path d="M20 4 11.5 12.5"/><path d="M19 14v5a1.5 1.5 0
 cookie:'<circle cx="12" cy="12" r="9"/><path d="M9 9.5h.01M14.5 8h.01M15.5 14h.01M10 15.5h.01M12.5 12h.01"/>',
 moon:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
 star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+leaf:'<path d="M5 19C5 10 11 4.5 20 4c.5 9-5 15-14 15"/><path d="M5 19c3-6 7-10 12-12"/>',
 reset:'<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M3.5 3.8v4.4h4.4"/>'
 };
 function sfIcon(n,s,c){return '<svg class="sf-ic" width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;flex:none'+(c?';color:'+c:'')+'">'+(SF_ICONS[n]||'')+'</svg>'}
