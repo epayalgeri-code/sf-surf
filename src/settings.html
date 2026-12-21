@@ -59,7 +59,11 @@ const P={
 get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
 <div class="card"><b>${T.secCard1}</b> <span class="tag real">${T.real}</span><ul><li>${T.sec1a}</li><li>${T.sec1b}</li><li>${T.sec1c}</li></ul></div>
 <div class="card"><b>${T.endSess}</b> <span class="tag sim">${T.sim}</span><p>${T.endSessP}</p><button class="big" onclick="endSessions()">${T.endNow}</button><p id="endmsg"></p></div>
-<div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div></div>`},
+<div class="card"><b>${T.vault}</b> <span class="tag sim">${T.sim}</span><p>${T.vaultP}</p></div>
+<div class="card"><b>${sfIcon('cookie',17)} ${T.ck}</b> <span class="tag real">${T.real}</span><p>${T.ckNote}</p>
+<p><b id="ckstripped">0</b> <span id="ckstrippedT"></span></p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="cktoggle3p"></button><button class="chip" id="cktoggleclose"></button><button class="chip" id="ckwhite"></button><button class="big" id="ckclear"></button></div>
+<p id="ckmsg"></p><p id="ckwhitelist" style="line-height:1.7"></p><small>${T.ckLimit}</small></div></div>`},
 get lite(){return `<h2>${sfIcon('feather',24)} ${T.liteH}</h2><div class="grid">
 <div class="card"><b>${T.liteNums}</b> <span class="tag real">${T.real}</span><ul><li>${T.liteSize}</li><li>${T.liteTabs} <b id="lc">0</b></li><li>${T.liteNoAds}</li></ul></div>
 <div class="card"><b>${T.liteMods}</b> <span class="tag sim">${T.est}</span><div id="mods"></div><p id="totline"></p></div></div>`},
@@ -108,6 +112,12 @@ if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=documen
 MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${modState[i]?'checked':''} data-i="${i}"><span>${T[v[0]]}</span><b>${v[1]} MB</b>`;m.append(d)});
 const tot=()=>{let s=0;m.querySelectorAll('input').forEach(c=>{modState[c.dataset.i]=c.checked;if(c.checked)s+=MODS[c.dataset.i][1]});document.getElementById('totline').textContent=T.liteTotal.replace('{n}',s)};
 m.onchange=tot;tot()}
+if(p=='sec'){document.getElementById('ckstrippedT').textContent=T.ckStripped;
+document.getElementById('cktoggle3p').onclick=()=>send('cktoggle3p');
+document.getElementById('cktoggleclose').onclick=()=>send('cktoggleclose');
+document.getElementById('ckwhite').onclick=()=>send('ckwhite');
+const cc=document.getElementById('ckclear');cc.innerHTML=sfIcon('cookie',15)+' '+T.ckClearNow;
+cc.onclick=()=>send('ckclear');send('ckget')}
 if(p=='upd'){document.getElementById('curv').textContent=VERSION;
 const msg=document.getElementById('updmsg'),go=document.getElementById('updgo');
 go.textContent=T.upd;msg.textContent=T.updD;
@@ -146,6 +156,13 @@ document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeS
 else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
+function setCookies(block,clearClose,whiteCur,stripped,whiteList){
+const b=document.getElementById('cktoggle3p');if(b)b.innerHTML=sfIcon(block?'check':'x',15)+' '+T.ckBlock+': '+(block?T.adOn:T.adOff);
+const c=document.getElementById('cktoggleclose');if(c)c.innerHTML=sfIcon(clearClose?'check':'x',15)+' '+T.ckClearClose+': '+(clearClose?T.adOn:T.adOff);
+const w=document.getElementById('ckwhite');if(w)w.innerHTML=sfIcon(whiteCur?'check':'cookie',15)+' '+T.ckWhite;
+const n=document.getElementById('ckstripped');if(n)n.textContent=stripped||0;
+const l=document.getElementById('ckwhitelist');if(l)l.textContent=(whiteList&&whiteList.length)?whiteList.join(' · '):''}
+function ckCleared(ok){const m=document.getElementById('ckmsg');if(m)m.textContent=ok?T.ckCleared:T.ckClearFail}
 function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
 const w=document.getElementById('adwhite');if(w&&white)w.innerHTML=sfIcon('check',15)+' '+T.adWhite;

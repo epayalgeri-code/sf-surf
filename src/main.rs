@@ -94,7 +94,8 @@ const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleads
 #[derive(Clone)]
 struct Rule { score: f32, hits: u64, last: u64, reported: bool }
 struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String,
-    learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64 }
+    learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64,
+    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64 }
 type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
 fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
 fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
@@ -204,6 +205,25 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
             let uri = { let mut u = PWSTR::null(); args.Request()?.Uri(&mut u)?; take_pwstr(u) };
             let ctx = { let mut c = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                 let _ = args.ResourceContext(&mut c); c.0 };
+            // حماية الكوكيز: لا نرسل Cookie لطلبات الطرف الثالث (اختياري،
+            // القائمة البيضاء تفوز). الكوكي قد يُخزَّن لكنه لا يُرسَل أبداً
+            // لطرف ثالث، فلا تتبع عبر المواقع.
+            {
+                let strip = match ad.try_lock() { Ok(mut st) => {
+                    let host = host_of(&uri);
+                    let third = ctx != 1 && !st.page_host.is_empty() && !host.is_empty()
+                        && registrable(&host) != registrable(&st.page_host);
+                    if st.ck_block && third && !st.ck_white.contains(&st.page_host)
+                        && !st.ck_white.contains(&host) { st.ck_stripped += 1; true } else { false }
+                }, Err(_) => false };
+                if strip {
+                    if let Ok(req) = args.Request() {
+                        if let Ok(headers) = req.Headers() {
+                            let _ = headers.RemoveHeader(&windows_core::HSTRING::from("Cookie"));
+                        }
+                    }
+                }
+            }
             // try_lock : ne jamais bloquer le thread ressources de WebView2 ;
             // en cas de contention on laisse passer la requête.
             let blocked = match ad.try_lock() { Ok(mut st) => {
@@ -239,6 +259,28 @@ fn save_ad(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
         format!("{}\n{}", if st.on { "on" } else { "off" }, st.white.iter().cloned().collect::<Vec<_>>().join("\n")) };
     let _ = std::fs::create_dir_all(dir);
     let _ = std::fs::write(file, body); }
+fn save_ck(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
+    let body = { let st = ad.lock().unwrap();
+        format!("{}\n{}\n{}", if st.ck_block {"on"} else {"off"}, if st.ck_clear_close {"on"} else {"off"},
+            st.ck_white.iter().cloned().collect::<Vec<_>>().join("\n")) };
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(file, body); }
+fn ck_state_js(st: &AdState) -> String {
+    format!("setCookies({}, {}, {}, {}, {})", st.ck_block, st.ck_clear_close,
+        st.ck_white.contains(&st.page_host), st.ck_stripped,
+        json!(st.ck_white.iter().cloned().collect::<Vec<_>>())) }
+// مسح حقيقي عبر WebView2 CookieManager (DeleteAllCookies).
+fn clear_cookies(view: &WebView) -> bool {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_2;
+    use windows_core::Interface;
+    use wry::WebViewExtWindows;
+    unsafe {
+        match view.webview().cast::<ICoreWebView2_2>() {
+            Ok(wv2) => wv2.CookieManager().map(|m| m.DeleteAllCookies().is_ok()).unwrap_or(false),
+            Err(_) => false,
+        }
+    }
+}
 fn downloads_dir() -> std::path::PathBuf {
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
@@ -557,10 +599,17 @@ fn main() {
             if r.reported || r.score >= 1.0 { rules.insert(f[0].to_string(), r); }
         }
     }
+    let ck_file = dir.join("cookies.txt");
+    let ck_saved = std::fs::read_to_string(&ck_file).unwrap_or_default();
+    let mut ck_lines = ck_saved.lines();
+    let ck_block = ck_lines.next().map(|v| v != "off").unwrap_or(true);
+    let ck_clear_close = ck_lines.next().map(|v| v == "on").unwrap_or(false);
+    let ck_white: std::collections::HashSet<String> = ck_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
     let ad: SharedAd = std::sync::Arc::new(std::sync::Mutex::new(AdState {
         on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
-        count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0 }));
+        count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
+        ck_block, ck_clear_close, ck_white, ck_stripped: 0 }));
     let hist_file = dir.join("history.json");
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -581,7 +630,9 @@ fn main() {
         *flow = ControlFlow::Wait;
         let mut open: Option<String> = None;
         match event {
-            Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == w.id() => { *flow = ControlFlow::Exit; return; }
+            Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == w.id() => {
+                if ad.lock().unwrap().ck_clear_close { clear_cookies(&ui); }
+                *flow = ControlFlow::Exit; return; }
             Event::WindowEvent { window_id, event: WindowEvent::Focused(true), .. } if popup.as_ref().map(|(pw, _)| pw.id()) == Some(window_id) => { pop_focused = true; return; }
             // Fermeture sur perte de focus seulement si le popup avait vraiment
             // le focus et après un délai de grâce : le WebView2 enfant vole le
@@ -758,6 +809,21 @@ fn main() {
                         }
                     }
                     "adget" => { { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
+                    "ckget" => { let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
+                    "cktoggle3p" => { { let mut st = ad.lock().unwrap(); st.ck_block = !st.ck_block; }
+                        save_ck(&ad, &dir, &ck_file);
+                        let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
+                    "cktoggleclose" => { { let mut st = ad.lock().unwrap(); st.ck_clear_close = !st.ck_clear_close; }
+                        save_ck(&ad, &dir, &ck_file);
+                        let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
+                    "ckclear" => { let ok = clear_cookies(&ui);
+                        let js = { let st = ad.lock().unwrap(); ck_state_js(&st) };
+                        panel_js(&tabs, &popup, &format!("{js};ckCleared({ok})")); }
+                    "ckwhite" => { let host = host_of(&current_url());
+                        if !host.is_empty() { { let mut st = ad.lock().unwrap();
+                            if !st.ck_white.remove(&host) { st.ck_white.insert(host); } }
+                            save_ck(&ad, &dir, &ck_file); }
+                        let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
                     "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
                         let js = { let on = ad.lock().unwrap().on; format!("window.__adOn={on}") };
                         for t in &tabs { let _ = t.view.evaluate_script(&js); }
