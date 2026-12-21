@@ -58,6 +58,8 @@ html.dark a{color:#4ade9e}
 <div class="ttl" style="display:flex;align-items:center;gap:8px"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><span data-k="menuTitle">قائمة SF Surf — خفيف · آمن · غير ربحي</span></div>
 <button class="pb" id="nightb"><span class="ic" data-icon="moon" data-size="20"></span><span class="tx"><b data-k="night">الوضع الليلي</b><small id="nightState"></small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
+<button class="pb" id="privb"><span class="ic" data-icon="mask" data-size="20"></span><span class="tx"><b data-k="privTab">تبويب خاص جديد</b><small data-k="privTabD">بلا سجل · بلا كوكيز محفوظة</small></span><span class="ar">Ctrl+Shift+N</span></button>
+<div class="sep"></div>
 <button class="pb alt" data-p="fav"><span class="ic" data-icon="star" data-size="20"></span><span class="tx"><b data-k="fav">المفضلة</b><small data-k="favD">مواقعك المحفوظة، محلياً فقط</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb" id="findb"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="find">بحث في الصفحة</b><small>Ctrl+F</small></span><span class="ar">‹</span></button>
@@ -96,7 +98,7 @@ const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),men
 let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
-function showMenu(){curPanel=null;panel.style.display='none';menu.style.display='block';send('popsize|320|820');
+function showMenu(){curPanel=null;panel.style.display='none';menu.style.display='block';send('popsize|320|872');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
 const P={
 get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
@@ -252,6 +254,7 @@ send('popready');
 document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{send('settings|'+b.dataset.p);send('popclose')});
 let isDark=false;function setThemeState(dark){isDark=!!dark;sfSetTheme(dark);const e=document.getElementById('nightState');if(e)e.textContent=T.nightD+' — '+(dark?T.adOn:T.adOff)}
 document.getElementById('nightb').onclick=()=>send('themetoggle');
+document.getElementById('privb').onclick=()=>send('newpriv');
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('findb').onclick=()=>{send('findopen');send('popclose')};
 function setZoom(pct){document.getElementById('pzreset').textContent=pct+'%'}

@@ -53,6 +53,7 @@ html.dark #findbar{background:#16241c!important;color:#e8f2ec!important}
 #zoompill button{border:0;border-radius:999px;padding:3px 7px}
 html.dark #zoompill{background:#16241c!important;color:#e8f2ec!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.t.priv{background:#1c1420!important;border-color:#4a2b3a!important}.t.priv button{color:#f3d9e2!important}.t.priv.on{background:#2a1a26!important;box-shadow:inset 0 -2px 0 #ff5c74}
 </style>
 <div id="top">
 <div id="tabsrow"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span data-icon="update" data-size="15"></span><span id="updTx">كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><span id="rest"><span data-icon="leaf" data-size="15"></span><span id="restTx"></span><button id="restSnooze"></button><button id="restOk"></button></span><span id="perm"><span data-icon="shield" data-size="15"></span><span id="permTx"></span><button id="permOnce"></button><button id="permAlways"></button><button id="permDeny"></button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)" data-icon="plus" data-size="16"></button></div>
@@ -66,15 +67,15 @@ const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=do
 let tabCount=0,lastState=null;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
-onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
+onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
 function render(s){lastState=s;tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
-for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'');
+for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'')+(t.private?' priv':'');
 const b=document.createElement('button');b.title=t.title;
 if(t.loading){const sp=document.createElement('span');sp.className='spin';sp.innerHTML=sfIcon('reload',13)+' ';b.append(sp)}
 if(t.sleeping){const sp=document.createElement('span');sp.innerHTML=sfIcon('moon',13)+' ';sp.style.color='#087a48';b.append(sp);b.title=t.title+' — '+T.tabSleeping;b.style.opacity='.65'}
-b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
+if(t.private){const sp=document.createElement('span');sp.innerHTML=sfIcon('mask',13)+' ';sp.style.color='#ff5c74';b.append(sp);b.title=t.title+' — '+T.privTitle}b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
 const x=document.createElement('button');x.innerHTML=sfIcon('x',12);x.title=T.closeTab;x.onclick=()=>send('x|'+t.id);
 d.append(b,x);box.append(d)}
 if(document.activeElement!=u)u.value=s.url;document.getElementById('favb').classList.toggle('on',!!s.fav)}
