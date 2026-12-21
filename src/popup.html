@@ -60,6 +60,10 @@ html.dark a{color:#4ade9e}
 <div class="sep"></div>
 <button class="pb alt" data-p="fav"><span class="ic" data-icon="star" data-size="20"></span><span class="tx"><b data-k="fav">المفضلة</b><small data-k="favD">مواقعك المحفوظة، محلياً فقط</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
+<button class="pb" id="findb"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="find">بحث في الصفحة</b><small>Ctrl+F</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<div class="pb" style="cursor:default"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="zoom">التكبير</b><small>Ctrl + / − / 0</small></span><button id="pzout" data-icon="minus" data-size="15" style="border-radius:999px;padding:4px 9px"></button><button id="pzreset" style="border-radius:999px;padding:4px 9px;font-weight:700">100%</button><button id="pzin" data-icon="plus" data-size="15" style="border-radius:999px;padding:4px 9px"></button></div>
+<div class="sep"></div>
 <button class="pb" id="pip"><span class="ic" data-icon="pip" data-size="20"></span><span class="tx"><b data-k="pip">فيديو عائم PiP</b><small data-k="pipD">الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb alt" data-p="sec"><span class="ic" data-icon="shield" data-size="20"></span><span class="tx"><b data-k="sec">الأمان</b><small data-k="secD">الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
@@ -249,6 +253,11 @@ document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{send('setting
 let isDark=false;function setThemeState(dark){isDark=!!dark;sfSetTheme(dark);const e=document.getElementById('nightState');if(e)e.textContent=T.nightD+' — '+(dark?T.adOn:T.adOff)}
 document.getElementById('nightb').onclick=()=>send('themetoggle');
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
+document.getElementById('findb').onclick=()=>{send('findopen');send('popclose')};
+function setZoom(pct){document.getElementById('pzreset').textContent=pct+'%'}
+document.getElementById('pzin').onclick=()=>send('zoomin');
+document.getElementById('pzout').onclick=()=>send('zoomout');
+document.getElementById('pzreset').onclick=()=>send('zoomreset');
 document.getElementById('back').onclick=showMenu;
 document.getElementById('x').onclick=()=>send('popclose');
 addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});

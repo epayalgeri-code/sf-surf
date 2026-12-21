@@ -43,11 +43,21 @@ html.dark .big{background:#d2203a!important;color:#fff!important;border-color:#d
 html.dark .navb.on,html.dark #new,html.dark #send{background:#087a48!important;color:#fff!important}
 html.dark a{color:#4ade9e}
 #favb{width:40px;border-radius:999px}#favb.on{color:#d2203a;border-color:#d2203a}
+#findbar{display:none;position:fixed;top:48px;inset-inline-end:10px;z-index:30;align-items:center;gap:5px;background:#fff;border:1.5px solid #087a48;border-radius:999px;padding:4px 6px;box-shadow:0 10px 30px #0003;animation:up .25s cubic-bezier(.22,1,.36,1)}
+#findbar input{border:0;outline:0;width:180px;padding:5px 8px;background:transparent}
+#findbar button{border:0;border-radius:999px;padding:4px 8px}
+#findcnt{font-size:12px;color:#567;min-width:52px;text-align:center;white-space:nowrap}
+#findcnt.none{color:#d2203a;font-weight:700}
+html.dark #findbar{background:#16241c!important;color:#e8f2ec!important}
+#zoompill{display:none;align-items:center;gap:2px;background:#fff;border:1.5px solid #087a48;border-radius:999px;padding:2px 4px;font-weight:700;white-space:nowrap}
+#zoompill button{border:0;border-radius:999px;padding:3px 7px}
+html.dark #zoompill{background:#16241c!important;color:#e8f2ec!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div id="top">
 <div id="tabsrow"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span data-icon="update" data-size="15"></span><span id="updTx">كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><span id="rest"><span data-icon="leaf" data-size="15"></span><span id="restTx"></span><button id="restSnooze"></button><button id="restOk"></button></span><span id="perm"><span data-icon="shield" data-size="15"></span><span id="permTx"></span><button id="permOnce"></button><button id="permAlways"></button><button id="permDeny"></button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)" data-icon="plus" data-size="16"></button></div>
-<div id="bar"><button id="back" title="رجوع"></button><button id="fwd" title="تقدم"></button><button id="reload" title="تحديث" data-icon="reload" data-size="16"></button><button id="stop" title="إيقاف" data-icon="x" data-size="15"></button><input id="url" placeholder="العنوان أو البحث…"><button id="favb" title="المفضلة" data-icon="star" data-size="17"></button><button id="pipb" title="فيديو عائم PiP" data-icon="pip" data-size="17"></button><button id="dots" title="القائمة" data-icon="dots" data-size="17"></button></div>
+<div id="bar"><button id="back" title="رجوع"></button><button id="fwd" title="تقدم"></button><button id="reload" title="تحديث" data-icon="reload" data-size="16"></button><button id="stop" title="إيقاف" data-icon="x" data-size="15"></button><input id="url" placeholder="العنوان أو البحث…"><button id="favb" title="المفضلة" data-icon="star" data-size="17"></button><button id="pipb" title="فيديو عائم PiP" data-icon="pip" data-size="17"></button><span id="zoompill"><button id="zout" data-icon="minus" data-size="14"></button><button id="zreset">100%</button><button id="zin" data-icon="plus" data-size="14"></button></span><button id="dots" title="القائمة" data-icon="dots" data-size="17"></button></div>
+<div id="findbar"><span data-icon="search" data-size="15"></span><input id="findin"><span id="findcnt"></span><button id="findprev" data-icon="chevU" data-size="15"></button><button id="findnext" data-icon="chevD" data-size="15"></button><button id="findx" data-icon="x" data-size="14"></button></div>
 </div>
 <div id="load"></div><div id="dltoast"><span id="dltx"></span><button id="dlshowb"></button><button id="dlopenb"></button><button id="dlx" data-icon="x" data-size="14"></button></div>
 <script>
@@ -56,7 +66,7 @@ const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=do
 let tabCount=0,lastState=null;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
-onkeydown=e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}};
+onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
 function render(s){lastState=s;tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
@@ -99,6 +109,8 @@ function applyLang(){const q=id=>document.getElementById(id);
 q('cnt').textContent=tabCount+' '+T.tab;q('cnt').title=T.tab;
 q('new').title=T.newTab;q('back').title=T.back;q('fwd').title=T.fwd;q('reload').title=T.reload;q('stop').title=T.stop;
 u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;q('favb').title=T.fav;
+q('findin').placeholder=T.findPh;q('findnext').title=T.findNext;q('findprev').title=T.findPrev;q('findx').title=T.close;
+q('zin').title=T.zoomIn;q('zout').title=T.zoomOut;q('zreset').title=T.zoomReset;
 if(!updBusy)q('updTx').textContent=updMode=='install'?T.updTemp:updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=updMode=='install'?T.updInstallBtn:T.ok;q('updLater').textContent=T.later;
 const rtl=LANG=='ar';q('back').innerHTML=sfIcon(rtl?'chevR':'chevL',16);q('fwd').innerHTML=sfIcon(rtl?'chevL':'chevR',16)}
 function setLang(l){setLangBase(l);applyLang();if(document.getElementById('rest').style.display=='flex')restShow(restMins);if(permCur)permShow(permCur[0],permCur[1],permCur[2]);if(dlState&&document.getElementById('dltoast').style.display=='flex'){if(dlState[0]=='start')dlStart(dlState[1]);else dlDone(dlState[1],dlState[2])}renderLast()}
@@ -114,6 +126,30 @@ document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
 document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';
 function renderLast(){if(lastState)render(lastState)}
+// بحث في الصفحة + تكبير (0.1.24): شريط عائم فوق الشريط العلوي،
+// ما يدفعش الصفحة. البحث يتنفذ محلياً في التبويب النشط.
+let findLast='';
+function findOpen(){const b=document.getElementById('findbar');b.style.display='flex';
+const i=document.getElementById('findin');i.placeholder=T.findPh;i.focus();i.select()}
+function findClose(){document.getElementById('findbar').style.display='none';findLast='';send('findclear')}
+function findGo(dir){const q=document.getElementById('findin').value;
+if(!q){document.getElementById('findcnt').textContent='';return}
+send((dir==0||q!=findLast?'find':dir>0?'findnext':'findprev')+'|'+q);findLast=q}
+function findCount(n){const c=document.getElementById('findcnt');
+c.textContent=n>0?n+(n>=999?'+':''):T.findNone;c.className=n>0?'':'none'}
+document.getElementById('findin').addEventListener('input',()=>findGo(0));
+document.getElementById('findin').addEventListener('keydown',e=>{
+if(e.key=='Enter'){e.preventDefault();findGo(e.shiftKey?-1:1)}
+if(e.key=='Escape'){e.preventDefault();findClose()}});
+document.getElementById('findnext').onclick=()=>findGo(1);
+document.getElementById('findprev').onclick=()=>findGo(-1);
+document.getElementById('findx').onclick=findClose;
+function setZoom(pct){const z=document.getElementById('zoompill');
+document.getElementById('zreset').textContent=pct+'%';
+z.style.display=pct!=100?'flex':'none'}
+document.getElementById('zin').onclick=()=>send('zoomin');
+document.getElementById('zout').onclick=()=>send('zoomout');
+document.getElementById('zreset').onclick=()=>send('zoomreset');
 send('ready');
 // فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
 // لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.

@@ -4,8 +4,8 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool) }
-struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String) }
+struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String }
 const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 // ---- VPN (0.1.23, مؤقت وبصدق) ----
@@ -112,7 +112,7 @@ fn window_icon() -> Option<tao::window::Icon> {
     } }
     tao::window::Icon::from_rgba(rgba, n as u32, n as u32).ok()
 }
-const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='l'?'focus':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
+const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='l'?'focus':k=='f'?'findopen':(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
 fn rect(w: &Window, x: f64, y: f64) -> Rect {
@@ -649,6 +649,59 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+// ---- الأساسيات المنسية (0.1.24): بحث في الصفحة، تكبير، صفحة خطأ ----
+// بحث خفيف: window.find الأصلي + عدّ محلي محدود، بلا مكتبة وبلا مؤقّت.
+fn find_js(q: &str, dir: i32) -> String {
+    format!("(()=>{{const q={};if(!q)return 0;const t=(document.body?document.body.innerText:'').toLowerCase(),s=q.toLowerCase();let n=0,i=0;while(n<999&&(i=t.indexOf(s,i))>=0){{n++;i+=s.length}}if({}==0){{try{{getSelection().collapse(document.body,0)}}catch(e){{}}}}window.find(q,false,{}<0,true);return n}})()",
+        json!(q), dir, dir)
+}
+// صفحة خطأ كاملة بهوية SF Surf و7 لغات: سبب مفهوم + إعادة محاولة/رئيسية.
+// تظهر غير كي التنقل يفشل فعلاً (NavigationCompleted)، ماشي على HTTP 404
+// (هذاك جواب من السيرفر ويبقى كما هو).
+const ERRPAGE: &str = r##"<!doctype html><meta charset=utf-8><title>SF Surf</title><style>
+body{margin:0;font-family:"Segoe UI",Tahoma,sans-serif;direction:rtl;color:#10231a;background:linear-gradient(160deg,#fff 55%,#fdeef1);min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{max-width:520px;padding:36px 30px;text-align:center}
+.ic{color:#d2203a}h1{font-size:27px;margin:14px 0 8px}p{color:#456;line-height:1.7}
+.url{direction:ltr;word-break:break-all;background:#fff;border:1px solid #e5d8dc;border-radius:12px;padding:10px 14px;font-size:13px;color:#678}
+.row{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;border-radius:999px;padding:11px 24px;cursor:pointer}
+.go{background:#087a48;color:#fff;border:0}.ghost{background:#fff;color:#087a48;border:1.5px solid #087a48}
+html.dark body{background:linear-gradient(160deg,#0d1712 55%,#29121a)!important;color:#e8f2ec!important}
+html.dark p{color:#9db8a9}html.dark .url,html.dark .ghost{background:#16241c!important;border-color:#2a4436!important;color:#cfe3d8}
+</style><div class="card"><div class="ic" data-icon="alert" data-size="54"></div>
+<h1 id="t"></h1><p id="m"></p><div class="url" id="u"></div>
+<div class="row"><button class="go" id="retry"></button><button class="ghost" id="home"></button></div></div>
+<script>/*__I18N__*/
+function applyLang(){const e=window.__err||{url:'',code:0};
+document.getElementById('t').textContent=T.errTitle;
+document.getElementById('m').textContent=e.code==13?T.errDns:[1,2,3,4,5].includes(e.code)?T.errCert:e.code==7?T.errTimeout:[6,9,10,11,12].includes(e.code)?T.errNet:T.errGeneric;
+document.getElementById('u').textContent=e.url;
+document.getElementById('retry').textContent=T.errRetry;
+document.getElementById('home').textContent=T.errHome;sfHydrate()}
+function setLang(l){setLangBase(l);applyLang()}
+document.getElementById('retry').onclick=()=>ipc.postMessage('errretry');
+document.getElementById('home').onclick=()=>ipc.postMessage('errhome');
+if(window.__lang)setLangBase(window.__lang);applyLang();
+</script>"##;
+fn attach_nav(view: &WebView, proxy: &EventLoopProxy<Ev>, id: u32) {
+    use webview2_com::NavigationCompletedEventHandler;
+    use wry::WebViewExtWindows;
+    let wv = view.webview(); let p = proxy.clone();
+    unsafe {
+        let mut token = Default::default();
+        let _ = wv.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut ok = windows_core::BOOL(0);
+            if args.IsSuccess(&mut ok).is_ok() && !ok.as_bool() {
+                let mut st = webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                let _ = args.WebErrorStatus(&mut st);
+                // 14 = العملية تلغات (المستخدم وقف/تنقل آخر): ماشي خطأ.
+                if st.0 != 14 { let _ = p.send_event(Ev::NavErr(id, st.0)); }
+            }
+            Ok(())
+        })), &mut token);
+    }
+}
 fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm, vpn: &VpnCfg) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
@@ -668,7 +721,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if is_settings || ["new", "close", "reopen", "focus"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
+            if is_settings || ["new", "close", "reopen", "focus", "findopen", "zoomin", "zoomout", "zoomreset", "errretry", "errhome"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
@@ -689,8 +742,8 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if is_settings { builder.with_html(html(SETTINGS)) }
         else if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); if !is_settings { attach_permissions(&view, p, perm); } apply_color_scheme(&view, dark);
-    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false })
+    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); if !is_settings { attach_permissions(&view, p, perm); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
+    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new() })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -1262,7 +1315,7 @@ fn main() {
             }
             Event::UserEvent(Ev::Load(id, l, u)) => {
                 let mut title = String::new();
-                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; if u.starts_with("http") { t.home = false; } title = t.title.clone(); }
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; if u.starts_with("http") { t.home = false; if !l && t.err_url != u { t.err_url.clear(); } } title = t.title.clone(); }
                 if !l && u.starts_with("http") { ad.lock().unwrap().page_host = host_of(&u); save_learn(&ad, &dir, &learn_file);
                     history.retain(|h| h["url"] != u.as_str());
                     history.insert(0, json!({"title": title, "url": u, "ts": now_secs()}));
@@ -1283,6 +1336,23 @@ fn main() {
                     else { t.sleeping = false; t.last = std::time::Instant::now(); } // رفض WebView2 (صوت/فيديو): نعاودو بعد المدة
                 }
             }
+            Event::UserEvent(Ev::NavErr(id, code)) => {
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id && !t.settings) {
+                    let url = t.view.url().unwrap_or_default();
+                    // غير على عناوين ويب حقيقية، ومرة وحدة لكل فشل (صفحة
+                    // الخطأ نفسها ما تعاودش تولّد خطأ).
+                    if url.starts_with("http") && t.err_url != url {
+                        t.err_url = url.clone(); t.loading = false;
+                        let page = html(ERRPAGE).replace("<script>",
+                            &format!("<script>window.__dark={dark};window.__lang='{lang}';window.__err={};", json!({"url": url, "code": code})));
+                        let _ = t.view.load_html(&page);
+                    }
+                }
+                return; }
+            Event::UserEvent(Ev::FindRes(r)) => {
+                let n: i64 = r.trim().parse().unwrap_or(0);
+                let _ = ui.evaluate_script(&format!("findCount({n})"));
+                return; }
             Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                 panel_js(&tabs, &popup, &js); return; }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
@@ -1681,6 +1751,32 @@ fn main() {
                     "translate" if !arg.trim().is_empty() => {
                         let q: String = arg.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
                         open = Some(format!("https://translate.google.com/?sl=auto&tl=ar&op=translate&text={q}")); }
+                    "findopen" => { let _ = ui.focus(); let _ = ui.evaluate_script("findOpen()"); }
+                    "find" | "findnext" | "findprev" => {
+                        if let Some(i) = web_idx { let p2 = p.clone();
+                            let dir = if cmd == "findnext" { 1 } else if cmd == "findprev" { -1 } else { 0 };
+                            let _ = tabs[i].view.evaluate_script_with_callback(&find_js(arg, dir),
+                                move |r| { let _ = p2.send_event(Ev::FindRes(r)); }); } }
+                    "findclear" => { if let Some(i) = web_idx {
+                        let _ = tabs[i].view.evaluate_script("try{getSelection().removeAllRanges()}catch(e){}"); } }
+                    "zoomin" | "zoomout" | "zoomreset" => {
+                        if let Some(i) = cur.filter(|&i| !tabs[i].settings) {
+                            let steps = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
+                            let z = tabs[i].zoom;
+                            tabs[i].zoom = if cmd == "zoomreset" { 1.0 }
+                                else if cmd == "zoomin" { steps.iter().cloned().find(|s| *s > z + 0.001).unwrap_or(5.0) }
+                                else { steps.iter().cloned().rev().find(|s| *s < z - 0.001).unwrap_or(0.25) };
+                            let _ = tabs[i].view.zoom(tabs[i].zoom);
+                            let pct = (tabs[i].zoom * 100.0).round() as i64;
+                            let _ = ui.evaluate_script(&format!("setZoom({pct})"));
+                            if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setZoom({pct})")); }
+                        } }
+                    "errretry" => { if let Some(i) = cur {
+                        let u = tabs[i].err_url.clone();
+                        if u.starts_with("http") { tabs[i].err_url.clear(); let _ = tabs[i].view.load_url(&u); } } }
+                    "errhome" => { if let Some(i) = cur {
+                        tabs[i].err_url.clear(); tabs[i].home = true;
+                        let _ = tabs[i].view.load_html(&html(HOME)); } }
                     "pip" => { if let Some(i) = web_idx { let _ = tabs[i].view.evaluate_script(PIP); } }
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
@@ -1733,8 +1829,9 @@ fn main() {
             None => String::new() };
         let is_fav = favorites.iter().any(|f| f["url"] == url.as_str());
         save_session(&tabs, active, &dir, &session_file, restore_on);
-        let state = json!({"active": active, "url": url, "fav": is_fav, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading, "sleeping": t.sleeping})).collect::<Vec<_>>()});
-        let _ = ui.evaluate_script(&format!("render({state})"));
-        panel_js(&tabs, &popup, &format!("setTabs({})", tabs.len()));
+        let zpct = tabs.iter().find(|t| t.id == active).map(|t| (t.zoom * 100.0).round() as i64).unwrap_or(100);
+        let state = json!({"active": active, "url": url, "fav": is_fav, "zoom": zpct, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading, "sleeping": t.sleeping})).collect::<Vec<_>>()});
+        let _ = ui.evaluate_script(&format!("render({state});setZoom({zpct})"));
+        panel_js(&tabs, &popup, &format!("setTabs({});typeof setZoom=='function'&&setZoom({zpct})", tabs.len()));
     });
 }
