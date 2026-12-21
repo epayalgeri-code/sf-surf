@@ -5,7 +5,9 @@ use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBu
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>) }
-struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool }
+struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String }
+const PANELS: &[&str] = &["sec","lite","bot","open","upd","ad","hist","dl","lang"];
+fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
 fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
 
@@ -42,6 +44,7 @@ if(window.__lang)setLangBase(window.__lang);applyLang();
 </script>"##;
 
 const I18N: &str = include_str!("i18n.js");
+const SETTINGS: &str = include_str!("settings.html");
 fn html(s: &str) -> String { s.replace("/*__I18N__*/", I18N) }
 // Window icon = Leonardo's chosen logo (green S + red F) drawn as polygons
 // in a white rounded square; same paths as assets/icon.svg. No dependency.
@@ -255,7 +258,9 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
     // bloquait le thread UI pour toujours (0.1.4 : « يفتح بس يقعد معلق »).
     let (ad_on, ad_white) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>()) };
-    let init = format!("window.__lang='{lang}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{AD_SCRIPT}", json!(ad_white));
+    let panel = settings_panel(url).unwrap_or("");
+    let is_settings = !panel.is_empty();
+    let init = format!("window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
         .with_initialization_script(&init)
@@ -264,7 +269,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if ["new", "close", "reopen", "focus"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
+            if is_settings || ["new", "close", "reopen", "focus"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
@@ -283,9 +288,10 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             let name = path.as_ref().and_then(|v| v.to_str()).unwrap_or("").to_string();
             let _ = f.send_event(Ev::DlDone(name, ok));
         });
-    let builder = if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
+    let builder = if is_settings { builder.with_html(html(SETTINGS)) }
+        else if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
     let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad);
-    Some(Tab { id, view, title: if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty() })
+    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into() })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -511,6 +517,10 @@ fn download_and_apply(url: String, size: u64, dir: std::path::PathBuf, p: EventL
     let _ = p.send_event(Ev::UpdDone(result));
 }
 
+fn panel_js(tabs: &[Tab], popup: &Option<(Window, WebView)>, js: &str) {
+    if let Some(t) = tabs.iter().find(|t| t.settings) { let _ = t.view.evaluate_script(js); }
+    else if let Some((_, pv)) = popup { let _ = pv.evaluate_script(js); }
+}
 fn main() {
     let el = EventLoopBuilder::<Ev>::with_user_event().build();
     let p = el.create_proxy();
@@ -558,6 +568,7 @@ fn main() {
     let mut upd_files: Vec<(String, std::path::PathBuf, u64)> = vec![];
     let mut upd_cur: Option<std::path::PathBuf> = None;
     let (mut tabs, mut active, mut next, mut closed): (Vec<Tab>, u32, u32, Vec<String>) = (vec![], 0, 1, vec![]);
+    let mut last_web: u32 = 0; // آخر تبويب ويب حقيقي (للمساعد/حاجب الإعلانات من صفحة الإعدادات)
     let mut popup: Option<(Window, WebView)> = None; let mut pop_open = false; let mut pop_hidden = std::time::Instant::now() - std::time::Duration::from_secs(1);
     // Anti-course de focus : l'ouverture du popup (fenêtre + WebView2 enfant)
     // génère des Focused(false) parasites immédiats ; on les ignore.
@@ -608,7 +619,7 @@ fn main() {
                 for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); }
                 return;
             }
-            Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } return; }
+            Event::UserEvent(Ev::Page(j)) => { panel_js(&tabs, &popup, &format!("onPageText({j})")); return; }
             Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") {
                 // نوافذ منبثقة/Popunder إعلانية: تُحجب بالاشتباه القوي أو قاعدة متعلّمة
                 let block = { let mut st = ad.lock().unwrap();
@@ -640,9 +651,8 @@ fn main() {
                     let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default());
                 }
             }
-            Event::UserEvent(Ev::Blocked) => { if pop_open { if let Some((_, pv)) = &popup {
-                let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                let _ = pv.evaluate_script(&js); } } return; }
+            Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                panel_js(&tabs, &popup, &js); return; }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
             Event::UserEvent(Ev::DlDone(path, ok)) => {
                 let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
@@ -664,7 +674,9 @@ fn main() {
             Event::UserEvent(Ev::Cmd(c)) => {
                 let (cmd, arg) = c.split_once('|').unwrap_or((&c, ""));
                 let cur = tabs.iter().position(|t| t.id == active);
-                let current_url = || cur.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
+                let web_idx = cur.filter(|&i| !tabs[i].settings)
+                    .or_else(|| tabs.iter().position(|t| t.id == last_web && !t.settings));
+                let current_url = || web_idx.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
                     "ready" => { let (need, why) = match needs_install() { Some(w) => (true, w), None => (false, "") };
                         let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setInstallState({need},'{why}')"));
@@ -745,31 +757,26 @@ fn main() {
                             Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(e))); }
                         }
                     }
-                    "adget" => { if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                        let _ = pv.evaluate_script(&js); } }
+                    "adget" => { { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
                         let js = { let on = ad.lock().unwrap().on; format!("window.__adOn={on}") };
                         for t in &tabs { let _ = t.view.evaluate_script(&js); }
-                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                            let _ = pv.evaluate_script(&js); } }
+                        { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "adwhite" => { let host = host_of(&current_url());
                         if !host.is_empty() { ad.lock().unwrap().white.insert(host); save_ad(&ad, &dir, &ad_file);
                             let js = { let wh: Vec<String> = ad.lock().unwrap().white.iter().cloned().collect(); format!("window.__adWhite={}", json!(wh)) };
                             for t in &tabs { let _ = t.view.evaluate_script(&js); } }
-                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                            let _ = pv.evaluate_script(&js); } }
+                        { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "adlearntoggle" => { { let mut st = ad.lock().unwrap(); st.learn = !st.learn; }
                         save_learn(&ad, &dir, &learn_file);
-                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                            let _ = pv.evaluate_script(&js); } }
+                        { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "adreset" => { { let mut st = ad.lock().unwrap(); st.rules.clear(); st.learned_blocked = 0; }
                         save_learn(&ad, &dir, &learn_file);
-                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                            let _ = pv.evaluate_script(&js); } }
+                        { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     // «هذا إعلان»: نفحص الصفحة الحالية، نخفي العناصر الإعلانية
                     // ونتعلّم نطاقاتها. القبول فقط خلال 10 ثوانٍ من طلب المستخدم.
                     "adreport" => { ad.lock().unwrap().pending_report = now_secs();
-                        if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(REPORT_SCRIPT); } }
+                        if let Some(i) = web_idx { let _ = tabs[i].view.evaluate_script(REPORT_SCRIPT); } }
                     "adlearn" => {
                         let valid = { let mut st = ad.lock().unwrap();
                             let ok = st.pending_report > 0 && now_secs().saturating_sub(st.pending_report) <= 10;
@@ -787,10 +794,10 @@ fn main() {
                                   r.score = r.score.max(10.0); r.hits += 1; r.last = now_secs(); r.reported = true; added += 1;
                               } }
                             save_learn(&ad, &dir, &learn_file);
-                            if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
-                                let _ = pv.evaluate_script(&format!("{js};adReported({added})")); }
+                            { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                                panel_js(&tabs, &popup, &format!("{js};adReported({added})")); }
                         } }
-                    "histget" => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setHistory({})", json!(history))); } }
+                    "histget" => { panel_js(&tabs, &popup, &format!("setHistory({})", json!(history))); }
                     "histdel" => { let ts: u64 = arg.parse().unwrap_or(0); history.retain(|h| h["ts"].as_u64() != Some(ts));
                         let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default()); }
                     "histclear" => { history.clear(); let _ = std::fs::write(&hist_file, "[]"); }
@@ -799,6 +806,23 @@ fn main() {
                     "dlshow" => { match &last_dl { Some(f) if f.exists() => { let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{}", f.display())).spawn(); }
                         _ => { let _ = std::process::Command::new("explorer.exe").arg(downloads_dir()).spawn(); } } }
                     "dlfile" => { if let Some(f) = &last_dl { if f.exists() { let _ = std::process::Command::new("explorer.exe").arg(f).spawn(); } } }
+                    // صفحة إعدادات كاملة في تبويب (كيما chrome://settings)، ماشي لوحة جانبية.
+                    "settings" if PANELS.contains(&arg) => {
+                        if let Some(t) = tabs.iter_mut().find(|t| t.settings) {
+                            t.panel = arg.into(); active = t.id;
+                            let _ = t.view.evaluate_script(&format!("show('{arg}')"));
+                        } else { open = Some(format!("sf://settings/{arg}")); }
+                    }
+                    "settingspanel" if PANELS.contains(&arg) => {
+                        if let Some(t) = tabs.iter_mut().find(|t| t.settings) { t.panel = arg.into(); }
+                    }
+                    "go" if settings_panel(arg).is_some() => {
+                        let panel = settings_panel(arg).unwrap().to_string();
+                        if let Some(t) = tabs.iter_mut().find(|t| t.settings) {
+                            t.panel = panel.clone(); active = t.id;
+                            let _ = t.view.evaluate_script(&format!("show('{panel}')"));
+                        } else { open = Some(arg.into()); }
+                    }
                     "new" => open = Some(String::new()),
                     "dup" => open = Some(current_url()),
                     "reopen" => open = closed.pop(),
@@ -861,14 +885,14 @@ fn main() {
                         let ph: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(436.0);
                         if let Some((pw, _)) = &popup { pw.set_inner_size(LogicalSize::new(pw_.clamp(200.0, 900.0), ph.clamp(200.0, 900.0))); }
                     }
-                    "pagetext" => { if let Some(i) = cur { let p2 = p.clone();
+                    "pagetext" => { if let Some(i) = web_idx { let p2 = p.clone();
                         let _ = tabs[i].view.evaluate_script_with_callback(
                             "({title:document.title,sel:String(getSelection()||''),text:(document.body?document.body.innerText:'').slice(0,9000)})",
                             move |r| { let _ = p2.send_event(Ev::Page(r)); }); } }
                     "translate" if !arg.trim().is_empty() => {
                         let q: String = arg.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
                         open = Some(format!("https://translate.google.com/?sl=auto&tl=ar&op=translate&text={q}")); }
-                    "pip" => { if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(PIP); } }
+                    "pip" => { if let Some(i) = web_idx { let _ = tabs[i].view.evaluate_script(PIP); } }
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
@@ -876,7 +900,8 @@ fn main() {
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => open = Some(arg.into()),
                     "search" if !arg.trim().is_empty() => open = Some(address(arg)),
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }
-                    "sel" => active = arg.parse().unwrap_or(active),
+                    "sel" => { active = arg.parse().unwrap_or(active);
+                        if tabs.iter().any(|t| t.id == active && !t.settings) { last_web = active; } }
                     "close" | "x" => {
                         let id = arg.parse().unwrap_or(active);
                         if let Some(i) = tabs.iter().position(|t| t.id == id) {
@@ -900,11 +925,15 @@ fn main() {
             }
             _ => return,
         }
-        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone()) { tabs.push(t); active = next; next += 1; } }
+        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone()) {
+            if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
         for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active); }
-        let url = tabs.iter().find(|t| t.id == active).and_then(|t| t.view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
+        let url = match tabs.iter().find(|t| t.id == active) {
+            Some(t) if t.settings => format!("sf://settings/{}", t.panel),
+            Some(t) => t.view.url().ok().filter(|u| u.starts_with("http")).unwrap_or_default(),
+            None => String::new() };
         let state = json!({"active": active, "url": url, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});
         let _ = ui.evaluate_script(&format!("render({state})"));
-        if pop_open { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setTabs({})", tabs.len())); } }
+        panel_js(&tabs, &popup, &format!("setTabs({})", tabs.len()));
     });
 }

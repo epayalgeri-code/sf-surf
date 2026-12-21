@@ -199,7 +199,7 @@ document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›'
 function setLang(l){setLangBase(l);applyLang();if(curPanel)show(curPanel)}
 applyLang();
 send('popready');
-document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
+document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{send('settings|'+b.dataset.p);send('popclose')});
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('back').onclick=showMenu;
 document.getElementById('x').onclick=()=>send('popclose');
