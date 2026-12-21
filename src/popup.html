@@ -59,6 +59,8 @@ ul{margin:6px 0;padding-inline-start:18px;line-height:1.9}
 <div class="sep"></div>
 <button class="pb alt" data-p="upd"><span class="ic">⬆</span><span class="tx"><b data-k="upd">التحقق من التحديثات</b><small data-k="updD">آخر نسخة من GitHub تلقائياً</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
+<button class="pb" data-p="ad"><span class="ic">🚫</span><span class="tx"><b data-k="ad">حاجب الإعلانات</b><small data-k="adD">يحجب الإعلانات والتتبع</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
 <button class="pb alt" data-p="hist"><span class="ic">🕘</span><span class="tx"><b data-k="hist">السجل</b><small data-k="histD">الصفحات اللي زرتها، محلياً فقط</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb" data-p="dl"><span class="ic">⬇</span><span class="tx"><b data-k="dl">التحميلات</b><small data-k="dlD">افتح مجلد التحميل</small></span><span class="ar">‹</span></button>
@@ -73,7 +75,7 @@ const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),men
 let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
-function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|700');
+function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|760');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
 const P={
 sec:`<h2>🛡 مركز <i>الأمان</i></h2><div class="grid">
@@ -108,6 +110,7 @@ upd:`<h2>⬆ <i>التحديثات</i></h2><div class="grid">
 <p id="updmsg"></p>
 <button class="big" id="updgo"></button>
 <p id="updnote"></p></div></div>`,
+ad:`<h2>🚫 حاجب الإعلانات</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`,
 hist:`<h2>🕘 السجل</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`,
 dl:`<h2>⬇ التحميلات</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`,
 lang:`<h2>🌐 اللغات</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`,
@@ -116,7 +119,7 @@ open:`<h2>ℹ الشفافية — مشروع <i>غير ربحي</i></h2><div cl
 <div class="card"><b>شروط ضد الاستغلال</b><ul><li>ممنوع بيع SF Surf أو حزمه مع برامج خبيثة/إعلانية</li><li>ممنوع استعماله للتجسس أو التصيد أو سرقة الجلسات</li><li>الاسم والشعار محميان؛ النسخ المعدلة تغيّر الاسم وتبقي الالتزامات</li></ul></div></div>`};
 const MODS=[['حاجب إعلانات',35,1],['مساعد ذكي',60,0],['خزنة الجلسات',12,1],['وضع التركيز',8,0],['ترجمة فورية',45,0],['استوديو المبدع',80,0]];
 function show(p){menu.style.display='none';pc.innerHTML=P[p];
-const hk={sec:'secH',lite:'liteH',bot:'botH',open:'openH',upd:'updH',lang:'langH',hist:'histH',dl:'dlH'}[p];
+const hk={sec:'secH',lite:'liteH',bot:'botH',open:'openH',upd:'updH',lang:'langH',hist:'histH',dl:'dlH',ad:'adH'}[p];
 const h2=pc.querySelector('h2');if(h2&&hk&&p!='bot')h2.textContent=T[hk];panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
 if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=document.getElementById('mods');
@@ -133,6 +136,12 @@ const row=document.getElementById('langRow');
 LANGS.forEach(([code,name])=>{const b=document.createElement('button');b.className='chip';b.textContent=name;
 if(code==LANG){b.style.background='#087a48';b.style.color='#fff'}
 b.onclick=()=>{setLang(code);send('lang|'+code);show('lang')};row.append(b)})}
+if(p=='ad'){document.getElementById('adnote').textContent=T.adNote;
+document.getElementById('adblocked').textContent=T.adBlocked;
+document.getElementById('adwhite').textContent=T.adWhite;
+document.getElementById('adwhite').onclick=()=>send('adwhite');
+document.getElementById('adtoggle').onclick=()=>send('adtoggle');
+send('adget')}
 if(p=='dl'){document.getElementById('dlnote').textContent=T.dlNote;
 const bf=document.getElementById('dlfolder');bf.textContent='📂 '+T.openFolder;bf.onclick=()=>send('dlfolder');
 const bs=document.getElementById('dlshow');bs.textContent=T.showInFolder;bs.onclick=()=>send('dlshow');
@@ -142,6 +151,9 @@ const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=
 send('histget');renderHist()}
 if(p=='bot'){initBot()}}
 let HIST=[];
+function setAd(on,count,white){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);
+const c=document.getElementById('adcount');if(c)c.textContent=count;
+const w=document.getElementById('adwhite');if(w&&white)w.textContent='✔ '+T.adWhite}
 function setHistory(h){HIST=h||[];if(document.getElementById('hlist'))renderHist()}
 function renderHist(){const box=document.getElementById('hlist');if(!box)return;const q=(document.getElementById('hq').value||'').toLowerCase();
 box.textContent='';const today=new Date().toDateString();let last='';

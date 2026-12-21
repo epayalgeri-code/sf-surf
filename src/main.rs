@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool) }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked }
 struct Tab { id: u32, view: WebView, title: String, loading: bool }
 
 const HOME: &str = r##"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
@@ -79,6 +79,49 @@ fn address(s: &str) -> String {
     let q: String = s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     format!("https://www.google.com/search?q={q}")
 }
+// ---- Ad/tracker blocking (light, built-in list) ----
+const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleadservices.com","googletagmanager.com","google-analytics.com","adservice.google.","pagead2.googlesyndication.com","static.doubleclick.net","amazon-adsystem.com","ads.yahoo.com","advertising.com","adnxs.com","adsrvr.org","criteo.com","criteo.net","taboola.com","outbrain.com","pubmatic.com","rubiconproject.com","openx.net","smartadserver.com","adsafeprotected.com","moatads.com","scorecardresearch.com","quantserve.com","hotjar.com","mixpanel.com","segment.io","connect.facebook.net","ads.facebook.com","analytics.twitter.com","ads.linkedin.com","bat.bing.com","clarity.ms","mc.yandex.ru","ads.tiktok.com","analytics.tiktok.com","snap.licdn.com","fundingchoicesmessages.google.com","adtrafficquality.google","youtubei.googleapis.com/api/stats/ads"];
+#[derive(Clone)]
+struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String }
+type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
+fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
+fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
+const AD_SCRIPT: &str = r#"
+(function(){if(window.__sfAd)return;window.__sfAd=1;
+function active(){return window.__adOn!==false&&!(window.__adWhite||[]).includes(location.hostname)}
+const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,#player-ads,ytd-ad-slot-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[class*="ad-banner"],[class*="advertisement"]{display:none!important}';
+function tick(){if(!active())return;
+try{if(!document.getElementById('sf-ad-css')){const st=document.createElement('style');st.id='sf-ad-css';st.textContent=css;(document.head||document.documentElement).appendChild(st)}}catch(e){}
+try{document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern').forEach(b=>b.click());
+document.querySelectorAll('.ytp-ad-overlay-close-button').forEach(b=>b.click())}catch(e){}}
+setInterval(tick,700);document.addEventListener('DOMContentLoaded',tick);tick()})();
+"#;
+fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebResourceRequestedEventHandler, take_pwstr};
+    use windows_core::PWSTR;
+    use wry::WebViewExtWindows;
+    let env = view.environment(); let wv = view.webview(); let p = proxy.clone();
+    unsafe {
+        let _ = wv.AddWebResourceRequestedFilter(&windows_core::HSTRING::from("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        let mut token = Default::default();
+        let _ = wv.add_WebResourceRequested(&WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let uri = { let mut u = PWSTR::null(); args.Request()?.Uri(&mut u)?; take_pwstr(u) };
+            let blocked = { let mut st = ad.lock().unwrap();
+                if st.on && !st.white.contains(&st.page_host) && is_ad(&uri) { st.count += 1; true } else { false } };
+            if blocked {
+                if let Ok(resp) = env.CreateWebResourceResponse(None, 403, &windows_core::HSTRING::from("Blocked"), &windows_core::HSTRING::from("")) {
+                    let _ = args.SetResponse(&resp);
+                }
+                let _ = p.send_event(Ev::Blocked);
+            }
+            Ok(())
+        })), &mut token);
+    }
+}
+fn save_ad(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) { let st = ad.lock().unwrap();
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(file, format!("{}\n{}", if st.on { "on" } else { "off" }, st.white.iter().cloned().collect::<Vec<_>>().join("\n"))); }
 fn downloads_dir() -> std::path::PathBuf {
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
@@ -92,11 +135,11 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
-        .with_initialization_script(&format!("window.__lang='{lang}';{KEYS}"))
+        .with_initialization_script(&format!("window.__lang='{lang}';window.__adOn={};window.__adWhite={};{KEYS}{AD_SCRIPT}", ad.lock().unwrap().on, json!(ad.lock().unwrap().white.iter().collect::<Vec<_>>())) )
         // Les sites ne peuvent envoyer que ces quatre commandes.
         .with_ipc_handler(move |r| {
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
@@ -122,7 +165,8 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             let _ = f.send_event(Ev::DlDone(name, ok));
         });
     let builder = if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
-    Some(Tab { id, view: builder.build_as_child(w).ok()?, title: if url.is_empty() { "الصفحة الرئيسية".into() } else { "تبويب جديد".into() }, loading: false })
+    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad);
+    Some(Tab { id, view, title: if url.is_empty() { "الصفحة الرئيسية".into() } else { "تبويب جديد".into() }, loading: false })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -182,6 +226,13 @@ fn main() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
         if let Some(d) = exe.parent() { let _ = std::fs::remove_file(d.join("WebView2Loader.dll.old")); }
     }
+    let ad_file = dir.join("adblock.txt");
+    let ad_saved = std::fs::read_to_string(&ad_file).unwrap_or_default();
+    let mut ad_lines = ad_saved.lines();
+    let ad: SharedAd = std::sync::Arc::new(std::sync::Mutex::new(AdState {
+        on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
+        white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
+        count: 0, page_host: String::new() }));
     let hist_file = dir.join("history.json");
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -253,7 +304,7 @@ fn main() {
             Event::UserEvent(Ev::Load(id, l, u)) => {
                 let mut title = String::new();
                 if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; title = t.title.clone(); }
-                if !l && u.starts_with("http") {
+                if !l && u.starts_with("http") { ad.lock().unwrap().page_host = host_of(&u);
                     history.retain(|h| h["url"] != u.as_str());
                     history.insert(0, json!({"title": title, "url": u, "ts": now_secs()}));
                     history.truncate(500);
@@ -261,6 +312,8 @@ fn main() {
                     let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default());
                 }
             }
+            Event::UserEvent(Ev::Blocked) => { if pop_open { if let Some((_, pv)) = &popup {
+                let st = ad.lock().unwrap(); let _ = pv.evaluate_script(&format!("setAd({}, {}, false)", st.on, st.count)); } } }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); }
             Event::UserEvent(Ev::DlDone(path, ok)) => {
                 let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
@@ -321,6 +374,19 @@ fn main() {
                         upd_files.clear();
                         let _ = ui.evaluate_script("updBusy=false;updTx().textContent=T.updFail;updEl().style.display='flex'");
                     }
+                    "adget" => { if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
+                        let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
+                    "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
+                        let js = format!("window.__adOn={}", ad.lock().unwrap().on);
+                        for t in &tabs { let _ = t.view.evaluate_script(&js); }
+                        if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
+                            let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
+                    "adwhite" => { let host = host_of(&current_url());
+                        if !host.is_empty() { ad.lock().unwrap().white.insert(host); save_ad(&ad, &dir, &ad_file);
+                            let js = format!("window.__adWhite={}", json!(ad.lock().unwrap().white.iter().collect::<Vec<_>>()));
+                            for t in &tabs { let _ = t.view.evaluate_script(&js); } }
+                        if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
+                            let _ = pv.evaluate_script(&format!("setAd({}, {}, true)", st.on, st.count)); } }
                     "histget" => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setHistory({})", json!(history))); } }
                     "histdel" => { let ts: u64 = arg.parse().unwrap_or(0); history.retain(|h| h["ts"].as_u64() != Some(ts));
                         let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default()); }
@@ -347,7 +413,7 @@ fn main() {
                             if popup.is_none() {
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
                                     .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
-                                    .with_inner_size(LogicalSize::new(320.0, 700.0)).build(target).ok();
+                                    .with_inner_size(LogicalSize::new(320.0, 760.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
                                     if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
@@ -364,7 +430,7 @@ fn main() {
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
-                                pw.set_inner_size(LogicalSize::new(320.0, 700.0));
+                                pw.set_inner_size(LogicalSize::new(320.0, 760.0));
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
                                 let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
@@ -431,7 +497,7 @@ fn main() {
             }
             _ => return,
         }
-        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang) { tabs.push(t); active = next; next += 1; } }
+        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone()) { tabs.push(t); active = next; next += 1; } }
         for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active); }
         let url = tabs.iter().find(|t| t.id == active).and_then(|t| t.view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
         let state = json!({"active": active, "url": url, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});

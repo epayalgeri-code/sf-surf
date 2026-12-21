@@ -53,6 +53,13 @@ browsers, without ads, tracking, or selling user data — ever.
   Windows .exe, sources in `assets/` (SVG/PNG/ICO). أيقونة SF Surf:
   S خضراء وF حمراء فوق موجة، في الأعلى والصفحة الرئيسية وداخل الـexe.
 - Tiny footprint: the Windows .exe stays well under 1 MB. حجم صغير: أقل من 1MB.
+- **Ad blocker** (⋮, on by default, 7 languages): blocks known ad/tracker
+  domains at the WebView2 resource level, hides common ad slots (incl.
+  YouTube overlays/banners), auto-clicks YouTube skip buttons, shows a
+  blocked counter, with a toggle and per-site whitelist. Honest limit: some
+  in-stream/server-side YouTube ads may remain; playback/login untouched.
+  **حاجب إعلانات** خفيف مفعّل افتراضياً مع عدّاد وقائمة بيضاء لكل موقع؛
+  بعض إعلانات يوتيوب داخل الفيديو قد تبقى.
 - **Downloads & History** (⋮ menu, 7 languages): downloads save to your
   Downloads folder (unique names) with a start/complete toast and buttons to
   open the file, show it in the folder, or open the Downloads folder.
@@ -69,7 +76,7 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.4 (real downloads to the Downloads folder with a
+  Current version: 0.1.4 (light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
   completion toast — open file / show in folder — plus a local History list
   in the ⋮ menu: search, open, delete, clear all, today/earlier; ⋮ menu fix
   from 0.1.3 kept). Note: updating *to* 0.1.4 from an older build

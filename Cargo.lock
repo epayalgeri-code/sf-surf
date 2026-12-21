@@ -1714,6 +1714,8 @@ version = "0.1.4"
 dependencies = [
  "serde_json",
  "tao",
+ "webview2-com",
+ "windows-core",
  "wry",
 ]
 
