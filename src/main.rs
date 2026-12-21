@@ -89,10 +89,87 @@ fn address(s: &str) -> String {
 // ---- Ad/tracker blocking (light, built-in list) ----
 const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleadservices.com","googletagmanager.com","google-analytics.com","adservice.google.","pagead2.googlesyndication.com","static.doubleclick.net","amazon-adsystem.com","ads.yahoo.com","advertising.com","adnxs.com","adsrvr.org","criteo.com","criteo.net","taboola.com","outbrain.com","pubmatic.com","rubiconproject.com","openx.net","smartadserver.com","adsafeprotected.com","moatads.com","scorecardresearch.com","quantserve.com","hotjar.com","mixpanel.com","segment.io","connect.facebook.net","ads.facebook.com","analytics.twitter.com","ads.linkedin.com","bat.bing.com","clarity.ms","mc.yandex.ru","ads.tiktok.com","analytics.tiktok.com","snap.licdn.com","fundingchoicesmessages.google.com","adtrafficquality.google","youtubei.googleapis.com/api/stats/ads"];
 #[derive(Clone)]
-struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String }
+struct Rule { score: f32, hits: u64, last: u64, reported: bool }
+struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String,
+    learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64 }
 type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
 fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
 fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
+
+// ---- خوارزمية تعلّم محلية خفيفة (heuristic, بلا ML ثقيل وبلا سحابة) ----
+// نقاط اشتباه لكل طلب: طرف ثالث، كلمات إعلانية في النطاق/المسار، نوع العنصر.
+// عتبة محافظة للحجب الفوري، وما دونها يتعلّم: التكرار يرفع النقاط حتى يُحجب.
+fn registrable(h: &str) -> String { let v: Vec<&str> = h.split('.').collect();
+    if v.len() >= 2 { v[v.len()-2..].join(".") } else { h.into() } }
+fn ad_score(uri: &str, page_host: &str, ctx: i32) -> f32 {
+    // ctx: COREWEBVIEW2_WEB_RESOURCE_CONTEXT (1=document,2=stylesheet,3=image,
+    // 4=media,5=font,6=script,7=xmlhttprequest,8=fetch,9=texttrack,10=eventsource,
+    // 11=websocket,12=manifest,13=signedexchange,14=ping,15=csp,16=other)
+    let h = host_of(uri); if h.is_empty() || h == page_host { return 0.0; }
+    let low = uri.to_lowercase();
+    let mut sc = 0f32;
+    if !page_host.is_empty() && registrable(&h) != registrable(page_host) { sc += 2.0; }
+    // كلمات قوية في النطاق
+    for k in ["doubleclick","adserver","adsystem","adservice","adnetwork","advertising","popunder","popads","propellerads","exoclick","juicyads","trafficjunky","hilltopads","clickadu","adsterra","monetag","onclickads"] {
+        if h.contains(k) { sc += 4.0; } }
+    // مقاطع نطاق إعلانية (بين نقاط/شرطات)
+    for seg in h.split(['.','-','_']) {
+        if ["ad","ads","adv","banner","sponsor","sponsored","promo","pop","click","cpm","tracking","tracker","analytics","pixel","beacon"].contains(&seg) { sc += 2.5; } }
+    // أنماط مسار
+    for k in ["/ads/","/ad/","/advert","/banner","/sponsor","/popunder","/popup","/promo/","/tracking/","/track/","/pixel","/beacon","/clicktrack","adserver","/pagead","/showad","/adclick","/affiliate"] {
+        if low.contains(k) { sc += 3.0; } }
+    for k in ["utm_","gclid=","fbclid=","msclkid="] { if low.contains(k) { sc += 0.5; } }
+    match ctx { 6 => sc += 1.0,          // script طرف ثالث
+                3 => sc += 0.5,          // image
+                7|8 => sc += 0.5,        // xhr/fetch
+                14 => sc += 2.0,         // ping (تتبع غالباً)
+                _ => {} }
+    sc
+}
+const LEARN_BLOCK: f32 = 6.0;   // نقاط قاعدة متعلّمة/مُبلَّغ عنها => حجب
+const HEUR_BLOCK: f32 = 8.5;    // حجب فوري بالاشتباه وحده (محافظ)
+const LEARN_MIN: f32 = 4.5;     // من هنا يبدأ التعلّم
+fn learn_observe(st: &mut AdState, host: &str, score: f32) {
+    if !st.learn || host.is_empty() || score < LEARN_MIN { return; }
+    let now = now_secs();
+    let r = st.rules.entry(host.to_string()).or_insert(Rule { score: 0.0, hits: 0, last: now, reported: false });
+    // اضمحلال: النقاط القديمة تضعف مع الوقت (نصف عمر ~30 يوماً)
+    let age_days = now.saturating_sub(r.last) as f32 / 86400.0;
+    if age_days > 1.0 && !r.reported { r.score *= 0.5f32.powf(age_days / 30.0); }
+    r.score = (r.score + (score - 3.0) * 0.6).min(20.0);
+    r.hits += 1; r.last = now;
+    if st.rules.len() > 2000 { // سقف خفيف: حذف الأضعف غير المُبلَّغ عنها
+        let mut v: Vec<(String, f32)> = st.rules.iter().filter(|(_, r)| !r.reported).map(|(k, r)| (k.clone(), r.score)).collect();
+        v.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+        for (k, _) in v.into_iter().take(200) { st.rules.remove(&k); }
+    }
+}
+fn save_learn(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
+    let body = { let st = ad.lock().unwrap();
+        let mut out = if st.learn { "on".to_string() } else { "off".to_string() };
+        for (h, r) in &st.rules { out += &format!("\n{}|{:.2}|{}|{}|{}", h, r.score, r.hits, r.last, if r.reported {1} else {0}); }
+        out };
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(file, body);
+}
+fn ad_stats_js(st: &AdState) -> String {
+    format!("setAd({}, {}, {}, {}, {}, {})", st.on, st.count, st.white.contains(&st.page_host),
+        st.learn, st.rules.values().filter(|r| r.score >= LEARN_BLOCK).count(), st.learned_blocked)
+}
+const REPORT_SCRIPT: &str = r#"
+(function(){const hosts=new Set(),sizes=[[728,90],[300,250],[336,280],[160,600],[468,60],[320,50],[970,250],[300,600],[120,600],[234,60]];
+const kw=/(^|[-_ ])(ad|ads|advert|advertisement|banner|sponsor|sponsored|promo|popunder)([-_ ]|$)/i;
+document.querySelectorAll('iframe,ins,img,script,a,div,aside').forEach(el=>{try{
+const r=el.getBoundingClientRect();if(r.width<40||r.height<20)return;
+const src=el.src||el.href||'';let host='';try{host=new URL(src,location.href).hostname}catch(e){}
+const cls=(el.className&&el.className.baseVal!==undefined?'':String(el.className||''))+' '+(el.id||'');
+const std=sizes.some(s=>Math.abs(r.width-s[0])<8&&Math.abs(r.height-s[1])<8);
+const third=host&&host!==location.hostname;
+if((third&&(std||kw.test(cls)||kw.test(src)))||(kw.test(cls)&&std)){
+if(host&&third)hosts.add(host);
+el.style.setProperty('display','none','important');}}catch(e){}});
+window.ipc.postMessage('adlearn|'+JSON.stringify([...hosts].slice(0,50)))})();
+"#;
 const AD_SCRIPT: &str = r#"
 (function(){if(window.__sfAd)return;window.__sfAd=1;
 function active(){return window.__adOn!==false&&!(window.__adWhite||[]).includes(location.hostname)}
@@ -100,7 +177,15 @@ const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,#player-ads
 function tick(){if(!active())return;
 try{if(!document.getElementById('sf-ad-css')){const st=document.createElement('style');st.id='sf-ad-css';st.textContent=css;(document.head||document.documentElement).appendChild(st)}}catch(e){}
 try{document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern').forEach(b=>b.click());
-document.querySelectorAll('.ytp-ad-overlay-close-button').forEach(b=>b.click())}catch(e){}}
+document.querySelectorAll('.ytp-ad-overlay-close-button').forEach(b=>b.click())}catch(e){}
+try{const kw=/(^|[-_ ])(ad|ads|advert|advertisement|sponsor|sponsored|popunder)([-_ ]|$)/i;
+const sizes=[[728,90],[300,250],[336,280],[160,600],[468,60],[320,50],[970,250]];
+let n=0;document.querySelectorAll('iframe,ins').forEach(el=>{if(n++>120)return;
+const r=el.getBoundingClientRect();let host='';try{host=new URL(el.src||'',location.href).hostname}catch(e){}
+const third=host&&host!==location.hostname;
+const std=sizes.some(s=>Math.abs(r.width-s[0])<8&&Math.abs(r.height-s[1])<8);
+if(third&&std&&(kw.test(String(el.className||'')+' '+(el.id||''))||kw.test(el.src||'')))
+el.style.setProperty('display','none','important')})}catch(e){}}
 setInterval(tick,700);document.addEventListener('DOMContentLoaded',tick);tick()})();
 "#;
 fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
@@ -114,10 +199,24 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
         let _ = wv.add_WebResourceRequested(&WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
             let uri = { let mut u = PWSTR::null(); args.Request()?.Uri(&mut u)?; take_pwstr(u) };
+            let ctx = { let mut c = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
+                let _ = args.ResourceContext(&mut c); c.0 };
             // try_lock : ne jamais bloquer le thread ressources de WebView2 ;
             // en cas de contention on laisse passer la requête.
-            let blocked = match ad.try_lock() { Ok(mut st) =>
-                if st.on && !st.white.contains(&st.page_host) && is_ad(&uri) { st.count += 1; true } else { false },
+            let blocked = match ad.try_lock() { Ok(mut st) => {
+                if !st.on || st.white.contains(&st.page_host) { false }
+                else if is_ad(&uri) { st.count += 1; true }
+                else if ctx == 1 { false } // تنقّل رئيسي: لا حجب بالاشتباه
+                else {
+                    let host = host_of(&uri);
+                    let learned = st.rules.get(&host).map(|r| r.score >= LEARN_BLOCK).unwrap_or(false);
+                    if learned && host != st.page_host { st.count += 1; st.learned_blocked += 1; true }
+                    else {
+                        let sc = ad_score(&uri, &st.page_host.clone(), ctx);
+                        if sc >= HEUR_BLOCK { st.count += 1; learn_observe(&mut st, &host, sc); true }
+                        else { learn_observe(&mut st, &host, sc); false }
+                    }
+                } },
                 Err(_) => false };
             if blocked {
                 if let Ok(resp) = env.CreateWebResourceResponse(None, 403, &windows_core::HSTRING::from("Blocked"), &windows_core::HSTRING::from("")) {
@@ -165,7 +264,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if ["new", "close", "reopen", "focus"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") {
+            if ["new", "close", "reopen", "focus"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
@@ -249,10 +348,26 @@ fn main() {
     let ad_file = dir.join("adblock.txt");
     let ad_saved = std::fs::read_to_string(&ad_file).unwrap_or_default();
     let mut ad_lines = ad_saved.lines();
+    let learn_file = dir.join("adlearn.txt");
+    let learn_saved = std::fs::read_to_string(&learn_file).unwrap_or_default();
+    let mut learn_lines = learn_saved.lines();
+    let learn_on = learn_lines.next().map(|v| v != "off").unwrap_or(true);
+    let mut rules: std::collections::HashMap<String, Rule> = std::collections::HashMap::new();
+    for line in learn_lines {
+        let f: Vec<&str> = line.split('|').collect();
+        if f.len() == 5 {
+            let mut r = Rule { score: f[1].parse().unwrap_or(0.0), hits: f[2].parse().unwrap_or(0),
+                last: f[3].parse().unwrap_or(0), reported: f[4] == "1" };
+            // اضمحلال عند الإقلاع + تنظيف القواعد الضعيفة القديمة
+            let age_days = now_secs().saturating_sub(r.last) as f32 / 86400.0;
+            if !r.reported { r.score *= 0.5f32.powf(age_days / 30.0); }
+            if r.reported || r.score >= 1.0 { rules.insert(f[0].to_string(), r); }
+        }
+    }
     let ad: SharedAd = std::sync::Arc::new(std::sync::Mutex::new(AdState {
         on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
-        count: 0, page_host: String::new() }));
+        count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0 }));
     let hist_file = dir.join("history.json");
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -311,7 +426,17 @@ fn main() {
                 return;
             }
             Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } return; }
-            Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") { open = Some(u) } }
+            Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") {
+                // نوافذ منبثقة/Popunder إعلانية: تُحجب بالاشتباه القوي أو قاعدة متعلّمة
+                let block = { let mut st = ad.lock().unwrap();
+                    if st.on && !st.white.contains(&st.page_host) {
+                        let host = host_of(&u);
+                        let learned = st.rules.get(&host).map(|r| r.score >= LEARN_BLOCK).unwrap_or(false);
+                        let sc = ad_score(&u, &st.page_host.clone(), 16) + 2.0; // نافذة منبثقة بحد ذاتها إشارة
+                        if learned || is_ad(&u) || sc >= HEUR_BLOCK { st.count += 1; learn_observe(&mut st, &host, sc); true } else { false }
+                    } else { false } };
+                if !block { open = Some(u) }
+            } }
             Event::UserEvent(Ev::Title(id, s)) => {
                 let mut url = String::new();
                 if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { url = t.view.url().unwrap_or_default(); t.title = if t.home && !url.starts_with("http") { home_title(&lang).into() } else { s.clone() }; }
@@ -324,7 +449,7 @@ fn main() {
             Event::UserEvent(Ev::Load(id, l, u)) => {
                 let mut title = String::new();
                 if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; if u.starts_with("http") { t.home = false; } title = t.title.clone(); }
-                if !l && u.starts_with("http") { ad.lock().unwrap().page_host = host_of(&u);
+                if !l && u.starts_with("http") { ad.lock().unwrap().page_host = host_of(&u); save_learn(&ad, &dir, &learn_file);
                     history.retain(|h| h["url"] != u.as_str());
                     history.insert(0, json!({"title": title, "url": u, "ts": now_secs()}));
                     history.truncate(500);
@@ -333,8 +458,8 @@ fn main() {
                 }
             }
             Event::UserEvent(Ev::Blocked) => { if pop_open { if let Some((_, pv)) = &popup {
-                let (on, count) = { let st = ad.lock().unwrap(); (st.on, st.count) };
-                let _ = pv.evaluate_script(&format!("setAd({on}, {count}, false)")); } } return; }
+                let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                let _ = pv.evaluate_script(&js); } } return; }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
             Event::UserEvent(Ev::DlDone(path, ok)) => {
                 let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
@@ -399,19 +524,51 @@ fn main() {
                         upd_files.clear();
                         let _ = ui.evaluate_script("updBusy=false;updTx().textContent=T.updFail;updEl().style.display='flex'");
                     }
-                    "adget" => { if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
-                        let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
+                    "adget" => { if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                        let _ = pv.evaluate_script(&js); } }
                     "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
                         let js = { let on = ad.lock().unwrap().on; format!("window.__adOn={on}") };
                         for t in &tabs { let _ = t.view.evaluate_script(&js); }
-                        if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
-                            let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
+                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                            let _ = pv.evaluate_script(&js); } }
                     "adwhite" => { let host = host_of(&current_url());
                         if !host.is_empty() { ad.lock().unwrap().white.insert(host); save_ad(&ad, &dir, &ad_file);
                             let js = { let wh: Vec<String> = ad.lock().unwrap().white.iter().cloned().collect(); format!("window.__adWhite={}", json!(wh)) };
                             for t in &tabs { let _ = t.view.evaluate_script(&js); } }
-                        if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
-                            let _ = pv.evaluate_script(&format!("setAd({}, {}, true)", st.on, st.count)); } }
+                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                            let _ = pv.evaluate_script(&js); } }
+                    "adlearntoggle" => { { let mut st = ad.lock().unwrap(); st.learn = !st.learn; }
+                        save_learn(&ad, &dir, &learn_file);
+                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                            let _ = pv.evaluate_script(&js); } }
+                    "adreset" => { { let mut st = ad.lock().unwrap(); st.rules.clear(); st.learned_blocked = 0; }
+                        save_learn(&ad, &dir, &learn_file);
+                        if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                            let _ = pv.evaluate_script(&js); } }
+                    // «هذا إعلان»: نفحص الصفحة الحالية، نخفي العناصر الإعلانية
+                    // ونتعلّم نطاقاتها. القبول فقط خلال 10 ثوانٍ من طلب المستخدم.
+                    "adreport" => { ad.lock().unwrap().pending_report = now_secs();
+                        if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(REPORT_SCRIPT); } }
+                    "adlearn" => {
+                        let valid = { let mut st = ad.lock().unwrap();
+                            let ok = st.pending_report > 0 && now_secs().saturating_sub(st.pending_report) <= 10;
+                            if ok { st.pending_report = 0; } ok };
+                        if valid {
+                            let hosts: Vec<String> = serde_json::from_str(arg).unwrap_or_default();
+                            let page = host_of(&current_url());
+                            let mut added = 0usize;
+                            { let mut st = ad.lock().unwrap();
+                              for h in hosts.into_iter().take(50) {
+                                  let h = h.to_lowercase();
+                                  if h.is_empty() || h == page || h.len() > 120 || !h.contains('.')
+                                      || !h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') { continue; }
+                                  let r = st.rules.entry(h).or_insert(Rule { score: 0.0, hits: 0, last: now_secs(), reported: false });
+                                  r.score = r.score.max(10.0); r.hits += 1; r.last = now_secs(); r.reported = true; added += 1;
+                              } }
+                            save_learn(&ad, &dir, &learn_file);
+                            if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
+                                let _ = pv.evaluate_script(&format!("{js};adReported({added})")); }
+                        } }
                     "histget" => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setHistory({})", json!(history))); } }
                     "histdel" => { let ts: u64 = arg.parse().unwrap_or(0); history.retain(|h| h["ts"].as_u64() != Some(ts));
                         let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default()); }

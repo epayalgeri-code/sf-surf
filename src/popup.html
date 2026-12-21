@@ -110,7 +110,13 @@ get upd(){return `<h2>${T.updH}</h2><div class="grid">
 <p id="updmsg"></p>
 <button class="big" id="updgo"></button>
 <p id="updnote"></p></div></div>`},
-get ad(){return `<h2>${T.adH}</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
+get ad(){return `<h2>${T.adH}</h2><p id="adnote"></p><p><b id="adcount">0</b> <span id="adblocked"></span></p>
+<div class="card" style="margin-bottom:8px"><b>🧠 <span id="adlearnT"></span></b> <span class="tag real" id="adlearnTag"></span>
+<p id="adlearnNote" style="line-height:1.7"></p>
+<p><b id="adrules">0</b> <span id="adrulesT"></span> · <b id="adlearnblocked">0</b> <span id="adlearnblockedT"></span></p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="adreport"></button><button class="chip" id="adlearntoggle"></button><button class="chip" id="adreset"></button></div>
+<p id="adreportmsg"></p></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
 get hist(){return `<h2>${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
 get dl(){return `<h2>${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
 get lang(){return `<h2>${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
@@ -140,6 +146,15 @@ document.getElementById('adblocked').textContent=T.adBlocked;
 document.getElementById('adwhite').textContent=T.adWhite;
 document.getElementById('adwhite').onclick=()=>send('adwhite');
 document.getElementById('adtoggle').onclick=()=>send('adtoggle');
+document.getElementById('adlearnT').textContent=T.adLearn;
+document.getElementById('adlearnNote').textContent=T.adLearnNote;
+document.getElementById('adrulesT').textContent=T.adRules;
+document.getElementById('adlearnblockedT').textContent=T.adLearnBlocked;
+document.getElementById('adreport').textContent='🎯 '+T.adReport;
+document.getElementById('adreport').onclick=()=>{document.getElementById('adreportmsg').textContent=T.adReporting;send('adreport')};
+document.getElementById('adlearntoggle').onclick=()=>send('adlearntoggle');
+document.getElementById('adreset').textContent='↺ '+T.adReset;
+document.getElementById('adreset').onclick=()=>{if(confirm(T.adResetQ))send('adreset')};
 send('adget')}
 if(p=='dl'){document.getElementById('dlnote').textContent=T.dlNote;
 const bf=document.getElementById('dlfolder');bf.textContent='📂 '+T.openFolder;bf.onclick=()=>send('dlfolder');
@@ -150,9 +165,14 @@ const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=
 send('histget');renderHist()}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
-function setAd(on,count,white){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);
+function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
-const w=document.getElementById('adwhite');if(w&&white)w.textContent='✔ '+T.adWhite}
+const w=document.getElementById('adwhite');if(w&&white)w.textContent='✔ '+T.adWhite;
+const lt=document.getElementById('adlearntoggle');if(lt)lt.textContent=learn?('✔ '+T.adLearnOn):('✕ '+T.adLearnOff);
+const tag=document.getElementById('adlearnTag');if(tag){tag.textContent=learn?T.adOn:T.adOff;tag.className='tag '+(learn?'real':'sim')}
+const r=document.getElementById('adrules');if(r)r.textContent=rules||0;
+const lb=document.getElementById('adlearnblocked');if(lb)lb.textContent=learnBlocked||0}
+function adReported(n){const m=document.getElementById('adreportmsg');if(m)m.textContent=n>0?T.adReported.replace('{n}',n):T.adReportNone}
 function setHistory(h){HIST=h||[];if(document.getElementById('hlist'))renderHist()}
 function renderHist(){const box=document.getElementById('hlist');if(!box)return;const q=(document.getElementById('hq').value||'').toLowerCase();
 box.textContent='';const today=new Date().toDateString();let last='';
