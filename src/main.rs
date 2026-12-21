@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool }
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
 fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
@@ -298,36 +298,219 @@ fn b64decode(s: &str) -> Vec<u8> {
             if bits >= 8 { bits -= 8; out.push((acc >> bits) as u8); } } }
     out
 }
-// Remplacement sûr : renommer l'ancien, poser le nouveau, rollback si échec.
-fn apply_update(files: &[(String, std::path::PathBuf, u64)]) -> bool {
-    let Ok(exe) = std::env::current_exe() else { return false };
-    let Some(dir) = exe.parent().map(|d| d.to_path_buf()) else { return false };
-    // Vérifier tailles + en-tête MZ avant de toucher quoi que ce soit.
-    for (name, tmp, size) in files {
-        let Ok(meta) = std::fs::metadata(tmp) else { return false };
-        if meta.len() != *size || *size < 10_000 || *size > 30_000_000 { return false; }
-        let head = std::fs::read(tmp).unwrap_or_default();
-        if head.len() < 2 || &head[..2] != b"MZ" { return false; }
-        let _ = name;
+// --- Dossier d'installation propre + détection archive/temp ---
+// Cause confirmée du « update shake » : lancé depuis un zip/RAR sans
+// extraction, l'exe vit dans %TEMP%\Rar$EX... ; l'archiveur nettoie ce
+// dossier temporaire à la fermeture, donc un remplacement sur place ne
+// tient pas (et l'ancien code avalait l'erreur en silence : booléen seul,
+// boutons cachés, aucun motif affiché). On détecte ce cas, on l'explique
+// dans les 7 langues, et on installe/met à jour dans un vrai dossier.
+fn install_dir() -> std::path::PathBuf {
+    if let Some(d) = std::env::var_os("LOCALAPPDATA") { return std::path::PathBuf::from(d).join("SF Surf"); }
+    if let Some(d) = std::env::var_os("USERPROFILE") { return std::path::PathBuf::from(d).join("SF Surf"); }
+    std::env::temp_dir().join("SF Surf")
+}
+fn norm_path(p: &std::path::Path) -> String {
+    p.to_string_lossy().replace('/', "\\").to_lowercase()
+}
+fn is_temp_path(path: &std::path::Path) -> bool {
+    let n = norm_path(path);
+    for var in ["TEMP", "TMP"] {
+        if let Some(t) = std::env::var_os(var) {
+            let t = norm_path(std::path::Path::new(&t));
+            if !t.is_empty() && n.starts_with(&t) { return true; }
+        }
     }
+    // WinRAR (Rar$EX/Rar$DI), 7-Zip, dossiers Temp/Tmp, INetCache.
+    ["\\appdata\\local\\temp\\", "\\windows\\temp\\", "\\temp\\rar$", "\\rar$",
+     "\\temp\\7z", "\\7zo", "\\inetcache\\", "\\temp\\", "\\tmp\\"]
+        .iter().any(|m| n.contains(m))
+}
+fn dir_writable(dir: &std::path::Path) -> bool {
+    let probe = dir.join(format!(".sfsurf-write-test-{}", std::process::id()));
+    let ok = std::fs::write(&probe, b"ok").is_ok();
+    if ok { let _ = std::fs::remove_file(&probe); }
+    ok
+}
+// Some("temp"|"readonly") si l'exe courant ne peut pas se mettre à jour
+// sur place : dossier temporaire d'archive, ou dossier non inscriptible.
+fn needs_install() -> Option<&'static str> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    if norm_path(dir) == norm_path(&install_dir()) { return None; }
+    if is_temp_path(&exe) { return Some("temp"); }
+    if !dir_writable(dir) { return Some("readonly"); }
+    None
+}
+fn verify_file(tmp: &std::path::Path, size: u64) -> Result<(), String> {
+    let meta = std::fs::metadata(tmp).map_err(|e| format!("verify {}: {e}", tmp.display()))?;
+    if meta.len() != size || size < 10_000 || size > 30_000_000 {
+        return Err(format!("verify {}: size {} != {size}", tmp.display(), meta.len()));
+    }
+    use std::io::Read;
+    let mut head = [0u8; 2];
+    std::fs::File::open(tmp).and_then(|mut f| f.read_exact(&mut head))
+        .map_err(|e| format!("verify {}: {e}", tmp.display()))?;
+    if &head != b"MZ" { return Err(format!("verify {}: not a Windows program (MZ)", tmp.display())); }
+    Ok(())
+}
+// Remplacement sûr dans `dir` : renommer l'ancien, poser le nouveau,
+// rollback si échec. Retourne le chemin de l'exe à relancer, ou le motif
+// exact de l'échec (jamais d'échec silencieux).
+fn place_files(files: &[(String, std::path::PathBuf, u64)], dir: &std::path::Path)
+    -> Result<std::path::PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
+    for (_, tmp, size) in files { verify_file(tmp, *size)?; }
     let mut done: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![]; // (cible, ancien)
+    let rollback = |done: &Vec<(std::path::PathBuf, std::path::PathBuf)>| {
+        for (t, o) in done.iter().rev() { let _ = std::fs::remove_file(t); let _ = std::fs::rename(o, t); }
+    };
     for (name, tmp, _) in files {
-        let target = if name == "SF-Surf.exe" { exe.clone() } else { dir.join(name) };
+        let target = dir.join(if name == "SF-Surf.exe" { "SF-Surf.exe" } else { name.as_str() });
         let old = target.with_extension(format!("{}.old", target.extension().and_then(|e| e.to_str()).unwrap_or("bin")));
         let _ = std::fs::remove_file(&old);
-        if target.exists() && std::fs::rename(&target, &old).is_err() {
-            for (t, o) in done.iter().rev() { let _ = std::fs::remove_file(t); let _ = std::fs::rename(o, t); }
-            return false;
+        if target.exists() {
+            if let Err(e) = std::fs::rename(&target, &old) {
+                rollback(&done);
+                return Err(format!("rename {}: {e}", target.display()));
+            }
         }
-        if std::fs::copy(tmp, &target).is_err() {
+        if let Err(e) = std::fs::copy(tmp, &target) {
             let _ = std::fs::remove_file(&target); let _ = std::fs::rename(&old, &target);
-            for (t, o) in done.iter().rev() { let _ = std::fs::remove_file(t); let _ = std::fs::rename(o, t); }
-            return false;
+            rollback(&done);
+            return Err(format!("copy to {}: {e}", target.display()));
         }
         done.push((target, old));
     }
-    true
+    Ok(dir.join("SF-Surf.exe"))
 }
+fn apply_update(files: &[(String, std::path::PathBuf, u64)]) -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+    let parent = exe.parent().map(|d| d.to_path_buf())
+        .ok_or_else(|| format!("no folder for {}", exe.display()))?;
+    // Depuis une archive/temp ou un dossier non inscriptible : la nouvelle
+    // version s'installe dans le dossier propre et se relance de là.
+    let dir = if needs_install().is_some() { install_dir() } else { parent };
+    place_files(files, &dir)
+}
+// « Installer proprement » en un clic : copie l'exe + la DLL courants dans
+// %LOCALAPPDATA%\SF Surf et relance de là, pour que les mises à jour tiennent.
+fn self_install() -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+    let parent = exe.parent().map(|d| d.to_path_buf())
+        .ok_or_else(|| format!("no folder for {}", exe.display()))?;
+    let dir = install_dir();
+    if norm_path(&parent) == norm_path(&dir) {
+        return Err(format!("already installed in {}", dir.display()));
+    }
+    let mut files = vec![("SF-Surf.exe".to_string(), exe.clone(),
+        std::fs::metadata(&exe).map(|m| m.len()).unwrap_or(0))];
+    let dll = parent.join("WebView2Loader.dll");
+    if dll.exists() {
+        files.push(("WebView2Loader.dll".to_string(), dll.clone(),
+            std::fs::metadata(&dll).map(|m| m.len()).unwrap_or(0)));
+    }
+    place_files(&files, &dir)
+}
+
+// --- Téléchargement de mise à jour natif (pas de fetch JS) ---
+// Cause confirmée de l'échec à 0 % sur 0.1.8 : fetch() vers
+// github.com/.../releases/download/... reçoit un 302 vers
+// release-assets.githubusercontent.com SANS en-tête
+// Access-Control-Allow-Origin, donc WebView2 bloque la réponse (CORS)
+// avant le premier octet. L'API GitHub, elle, autorise CORS : le prompt
+// s'affichait, puis le téléchargement mourait à 0 %. On télécharge donc
+// en natif avec curl.exe (livré avec Windows, suit les redirections),
+// repli PowerShell Invoke-WebRequest, extraction Expand-Archive, puis
+// le même remplacement sûr. Aucune dépendance lourde ajoutée.
+fn no_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+}
+fn run_polled(mut cmd: std::process::Command, zip: &std::path::Path, size: u64,
+              p: &EventLoopProxy<Ev>, log: &std::path::Path) -> Result<(), String> {
+    let logf = std::fs::File::create(log).map_err(|e| format!("log {}: {e}", log.display()))?;
+    let logf2 = logf.try_clone().map_err(|e| format!("log: {e}"))?;
+    let mut child = no_window(&mut cmd).stdout(logf).stderr(logf2).spawn()
+        .map_err(|e| format!("spawn: {e}"))?;
+    let mut last = u32::MAX;
+    loop {
+        match child.try_wait() {
+            Ok(Some(st)) => {
+                if st.success() { return Ok(()); }
+                let tail = std::fs::read_to_string(log).unwrap_or_default();
+                let tail: String = tail.chars().rev().take(300).collect::<String>().chars().rev().collect();
+                return Err(format!("exit {st}: {}", tail.trim()));
+            }
+            Ok(None) => {
+                if size > 0 {
+                    let got = std::fs::metadata(zip).map(|m| m.len()).unwrap_or(0);
+                    let pct = ((got * 100) / size).min(99) as u32;
+                    if pct != last { last = pct; let _ = p.send_event(Ev::UpdProgress(pct)); }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            Err(e) => return Err(format!("wait: {e}")),
+        }
+    }
+}
+fn download_and_apply(url: String, size: u64, dir: std::path::PathBuf, p: EventLoopProxy<Ev>) {
+    let result = (|| -> Result<std::path::PathBuf, String> {
+        let upd = dir.join("update");
+        std::fs::create_dir_all(&upd).map_err(|e| format!("mkdir {}: {e}", upd.display()))?;
+        let zip = upd.join("SF-Surf-Windows.zip");
+        let _ = std::fs::remove_file(&zip);
+        let log = upd.join("download.log");
+        // 1) curl.exe système, suit le 302 GitHub -> release-assets.
+        let curl = std::env::var_os("SystemRoot")
+            .map(|r| std::path::PathBuf::from(r).join("System32\\curl.exe"))
+            .filter(|c| c.exists())
+            .unwrap_or_else(|| std::path::PathBuf::from("curl.exe"));
+        let mut cmd = std::process::Command::new(&curl);
+        cmd.args(["-L", "--fail", "--retry", "2", "--connect-timeout", "15",
+                  "--max-time", "300", "-o"]).arg(&zip).arg(&url);
+        if let Err(curl_err) = run_polled(cmd, &zip, size, &p, &log) {
+            // 2) Repli PowerShell (suit aussi les redirections).
+            let _ = std::fs::remove_file(&zip);
+            let ps = format!("$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '{}' -OutFile '{}'",
+                url.replace('\'', ""), zip.display().to_string().replace('\'', "''"));
+            let mut cmd = std::process::Command::new("powershell.exe");
+            cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps]);
+            run_polled(cmd, &zip, size, &p, &log)
+                .map_err(|ps_err| format!("download failed (curl: {curl_err}; powershell: {ps_err})"))?;
+        }
+        let got = std::fs::metadata(&zip).map(|m| m.len())
+            .map_err(|e| format!("downloaded file: {e}"))?;
+        if size > 0 && got != size {
+            return Err(format!("download size {got} != expected {size}"));
+        }
+        let _ = p.send_event(Ev::UpdProgress(100));
+        // Extraction native, puis remplacement sûr (dossier propre si temp).
+        let ext = upd.join("extracted");
+        let _ = std::fs::remove_dir_all(&ext);
+        let ps = format!("Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force",
+            zip.display().to_string().replace('\'', "''"),
+            ext.display().to_string().replace('\'', "''"));
+        let out = no_window(&mut std::process::Command::new("powershell.exe"))
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps])
+            .output().map_err(|e| format!("extract spawn: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("extract: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        let exe = ext.join("SF-Surf.exe");
+        if !exe.exists() { return Err("update package incomplete: SF-Surf.exe missing".into()); }
+        let mut files = vec![("SF-Surf.exe".to_string(), exe.clone(),
+            std::fs::metadata(&exe).map(|m| m.len()).unwrap_or(0))];
+        let dll = ext.join("WebView2Loader.dll");
+        if dll.exists() {
+            files.push(("WebView2Loader.dll".to_string(), dll.clone(),
+                std::fs::metadata(&dll).map(|m| m.len()).unwrap_or(0)));
+        }
+        apply_update(&files)
+    })();
+    let _ = p.send_event(Ev::UpdDone(result));
+}
+
 fn main() {
     let el = EventLoopBuilder::<Ev>::with_user_event().build();
     let p = el.create_proxy();
@@ -467,12 +650,35 @@ fn main() {
                 let _ = ui.evaluate_script(&format!("dlDone({}, {})", json!(name), ok));
                 return;
             }
+            Event::UserEvent(Ev::UpdProgress(pct)) => { let _ = ui.evaluate_script(&format!("updProgress({pct})")); return; }
+            Event::UserEvent(Ev::UpdDone(result)) => {
+                match result {
+                    Ok(exe) => match std::process::Command::new(&exe).spawn() {
+                        Ok(_) => { *flow = ControlFlow::Exit; return; }
+                        Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(format!("launch {}: {e}", exe.display())))); }
+                    },
+                    Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(e))); }
+                }
+                return;
+            }
             Event::UserEvent(Ev::Cmd(c)) => {
                 let (cmd, arg) = c.split_once('|').unwrap_or((&c, ""));
                 let cur = tabs.iter().position(|t| t.id == active);
                 let current_url = || cur.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
-                    "ready" => { let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}')")); if tabs.is_empty() { open = Some(String::new()) } }
+                    "ready" => { let (need, why) = match needs_install() { Some(w) => (true, w), None => (false, "") };
+                        let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setInstallState({need},'{why}')"));
+                        if tabs.is_empty() { open = Some(String::new()) } }
+                    // Installation propre en un clic depuis archive/temp.
+                    "selfinstall" => {
+                        match self_install() {
+                            Ok(exe) => match std::process::Command::new(&exe).spawn() {
+                                Ok(_) => { *flow = ControlFlow::Exit; return; }
+                                Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(format!("launch {}: {e}", exe.display())))); }
+                            },
+                            Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(e))); }
+                        }
+                    }
                     // زر تحميل التحديث: روابط releases الرسمية فقط.
                     "updates" if arg.starts_with("https://github.com/epayalgeri-code/sf-surf/releases") => open = Some(arg.into()),
                     // صفحات مفاتيح المزودين الرسمية فقط (معالج اختيار المساعد).
@@ -491,6 +697,18 @@ fn main() {
                         }
                     }
                     "updstart" => { let _ = ui.evaluate_script("checkUpdate(true)"); }
+                    // Téléchargement natif : URL officielle du repo seulement.
+                    "upddl" => {
+                        let (size_s, url) = arg.split_once('|').unwrap_or(("0", ""));
+                        let size: u64 = size_s.parse().unwrap_or(0);
+                        if url.starts_with("https://github.com/epayalgeri-code/sf-surf/releases/download/")
+                            && !url.contains('\'') && size > 100_000 && size < 30_000_000 {
+                            let (url, dir2, p2) = (url.to_string(), dir.clone(), p.clone());
+                            std::thread::spawn(move || download_and_apply(url, size, dir2, p2));
+                        } else {
+                            let _ = ui.evaluate_script(&format!("updError({})", json!(format!("refused update URL/size: {url} ({size})"))));
+                        }
+                    }
                     "updfile" => {
                         let mut it = arg.split('|');
                         let name = it.next().unwrap_or("").to_string();
@@ -515,14 +733,17 @@ fn main() {
                     }
                     "updapply" => {
                         upd_cur = None;
-                        if upd_files.iter().any(|(n, _, _)| n == "SF-Surf.exe") && apply_update(&upd_files) {
-                            if let Ok(exe) = std::env::current_exe() {
-                                let _ = std::process::Command::new(&exe).spawn();
-                            }
-                            *flow = ControlFlow::Exit; return;
-                        }
+                        let result = if upd_files.iter().any(|(n, _, _)| n == "SF-Surf.exe") {
+                            apply_update(&upd_files)
+                        } else { Err("update package incomplete: SF-Surf.exe missing".to_string()) };
                         upd_files.clear();
-                        let _ = ui.evaluate_script("updBusy=false;updTx().textContent=T.updFail;updEl().style.display='flex'");
+                        match result {
+                            Ok(exe) => match std::process::Command::new(&exe).spawn() {
+                                Ok(_) => { *flow = ControlFlow::Exit; return; }
+                                Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(format!("launch {}: {e}", exe.display())))); }
+                            },
+                            Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(e))); }
+                        }
                     }
                     "adget" => { if let Some((_, pv)) = &popup { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                         let _ = pv.evaluate_script(&js); } }
