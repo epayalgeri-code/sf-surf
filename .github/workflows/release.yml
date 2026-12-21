@@ -1,7 +1,8 @@
 name: Release SF Surf
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["Cargo.toml"]
   workflow_dispatch:
 permissions:
   contents: write
