@@ -36,6 +36,15 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px}
 ul{margin:6px 0;padding-inline-start:20px;line-height:1.9}
 img,svg{max-width:100%;height:auto}
 @media (max-width:640px){.wrap{padding-top:18px}.navb{flex:1 1 42%;text-align:center}.bub{max-width:94%}#chat{height:46vh}}
+html.dark body{background:#0d1712!important;color:#e8f2ec!important}
+html.dark button,html.dark input,html.dark .card,html.dark #pc,html.dark #card,html.dark .tile,html.dark .chip,html.dark .navb{background:#16241c!important;color:#e8f2ec!important;border-color:#2a4436!important}
+html.dark #top{background:linear-gradient(#122019,#0d1712)}
+html.dark .pb{color:#e8f2ec}html.dark .pb:hover{background:#1c2f24}html.dark .ttl,html.dark small,html.dark .sub,html.dark .foot{color:#9db8a9!important}
+html.dark #chat{background:#101c15}html.dark .bub.bot{background:#1a2b21;color:#e8f2ec;border-color:#2a4436}
+html.dark .ic{background:#1d3327!important}html.dark .sep{background:#243a2e}
+html.dark .big{background:#d2203a!important;color:#fff!important;border-color:#d2203a!important}
+html.dark .navb.on,html.dark #new,html.dark #send{background:#087a48!important;color:#fff!important}
+html.dark a{color:#4ade9e}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div class="wrap"><header><svg width="104" height="52" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><div><h1>SF <i style="color:#d2203a;font-style:normal">Surf</i></h1><div class="sub" id="sTitle"></div></div></header>
@@ -47,6 +56,8 @@ img,svg{max-width:100%;height:auto}
 <button class="navb" data-p="ad"><span data-icon="ban" data-size="17"></span> <span data-k="ad"></span></button>
 <button class="navb" data-p="hist"><span data-icon="clock" data-size="17"></span> <span data-k="hist"></span></button>
 <button class="navb" data-p="dl"><span data-icon="download" data-size="17"></span> <span data-k="dl"></span></button>
+<button class="navb" data-p="look"><span data-icon="moon" data-size="17"></span> <span data-k="look"></span></button>
+<button class="navb" data-p="fav"><span data-icon="star" data-size="17"></span> <span data-k="fav"></span></button>
 <button class="navb" data-p="lang"><span data-icon="globe" data-size="17"></span> <span data-k="lang"></span></button></nav><main id="pc"></main></div>
 <script>
 /*__I18N__*/
@@ -101,6 +112,10 @@ get ad(){return `<h2>${sfIcon('ban',24)} ${T.adH}</h2><p id="adnote"></p><p><b i
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
 get hist(){return `<h2>${sfIcon('clock',24)} ${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
 get dl(){return `<h2>${sfIcon('download',24)} ${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
+
+get look(){return `<h2>${sfIcon('moon',24)} ${T.nightH}</h2><div class="grid"><div class="card"><b>${T.night}</b> <span class="tag real">${T.real}</span><p>${T.nightNote}</p><button class="big" id="themetoggle"></button></div>
+<div class="card"><b>${T.restore}</b> <span class="tag real">${T.real}</span><p>${T.restoreNote}</p><button class="chip" id="restoretoggle"></button></div></div>`},
+get fav(){return `<h2>${sfIcon('star',24)} ${T.favH}</h2><p>${T.favNote}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="big" id="favadd"></button><button class="chip" id="favclear"></button></div><div id="favlist"></div>`},
 get lang(){return `<h2>${sfIcon('globe',24)} ${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
 get open(){return `<h2>${sfIcon('info',24)} ${T.openH}</h2><div class="grid">
 <div class="card"><b>${T.openPromise}</b><ul><li>${T.open1}</li><li>${T.open2}</li><li>${T.open3}</li></ul></div>
@@ -118,6 +133,10 @@ document.getElementById('cktoggleclose').onclick=()=>send('cktoggleclose');
 document.getElementById('ckwhite').onclick=()=>send('ckwhite');
 const cc=document.getElementById('ckclear');cc.innerHTML=sfIcon('cookie',15)+' '+T.ckClearNow;
 cc.onclick=()=>send('ckclear');send('ckget')}
+if(p=='look'){document.getElementById('themetoggle').onclick=()=>send('themetoggle');
+document.getElementById('restoretoggle').onclick=()=>send('restoretoggle');send('themeget')}
+if(p=='fav'){const a=document.getElementById('favadd');a.innerHTML=sfIcon('star',15)+' '+T.favAdd;a.onclick=()=>send('favtoggle');
+const c=document.getElementById('favclear');c.textContent=T.clearAll;c.onclick=()=>send('favclear');send('favget')}
 if(p=='upd'){document.getElementById('curv').textContent=VERSION;
 const msg=document.getElementById('updmsg'),go=document.getElementById('updgo');
 go.textContent=T.upd;msg.textContent=T.updD;
@@ -185,6 +204,19 @@ b.onclick=()=>{send('histopen|'+h.url)};
 const x=document.createElement('button');x.className='chip';x.innerHTML=sfIcon('x',13);
 x.title=T.delHist;x.onclick=()=>{HIST=HIST.filter(e=>e.ts!=h.ts);renderHist();send('histdel|'+h.ts)};
 row.append(b,x);box.append(row)}}
+
+let FAVS=[];
+function setFavs(list){FAVS=list||[];const box=document.getElementById('favlist');if(!box)return;box.textContent='';
+if(!FAVS.length){const p=document.createElement('p');p.textContent=T.favEmpty;box.append(p);return}
+for(const f of FAVS){const d=document.createElement('div');d.className='mod';
+const b=document.createElement('button');b.className='chip';b.style.flex='1';b.style.textAlign='start';
+b.innerHTML=sfIcon('star',14)+' ';b.append(document.createTextNode((f.title||f.url)+' — '+f.url));
+b.onclick=()=>send('favopen|'+f.url);
+const x=document.createElement('button');x.className='chip';x.innerHTML=sfIcon('x',13);x.title=T.close;
+x.onclick=()=>send('favdel|'+f.url);d.append(b,x);box.append(d)}}
+function setThemeState(dark,restoreOn){sfSetTheme(dark);
+const t=document.getElementById('themetoggle');if(t)t.innerHTML=sfIcon('moon',15)+' '+T.night+' — '+(dark?T.adOn:T.adOff);
+const r=document.getElementById('restoretoggle');if(r)r.textContent=T.restore+' — '+(restoreOn?T.adOn:T.adOff)}
 function applyLang(){document.querySelectorAll('[data-k]').forEach(e=>{if(T[e.dataset.k])e.textContent=T[e.dataset.k]});
 document.getElementById('sTitle').textContent=T.menuTitle;document.title=(T[curPanel||window.__panel||'sec']||'SF Surf')+' — SF Surf'}
 function setLang(l){setLangBase(l);applyLang();if(curPanel)show(curPanel)}

@@ -6,7 +6,7 @@ use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBu
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String }
-const PANELS: &[&str] = &["sec","lite","bot","open","upd","ad","hist","dl","lang"];
+const PANELS: &[&str] = &["sec","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 fn home_title(lang: &str) -> &'static str { match lang { "fr" => "Page d'accueil", "en" => "Home", "zh" => "主页", "es" => "Inicio", "de" => "Startseite", "tr" => "Ana sayfa", _ => "الصفحة الرئيسية" } }
 fn newtab_title(lang: &str) -> &'static str { match lang { "fr" => "Nouvel onglet", "en" => "New tab", "zh" => "新建标签页", "es" => "Nueva pestaña", "de" => "Neuer Tab", "tr" => "Yeni sekme", _ => "تبويب جديد" } }
@@ -21,7 +21,7 @@ button.go{background:#087a48;color:#fff;border:0;border-radius:999px;padding:13p
 .grid{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px;padding:0 16px}
 .tile{width:128px;padding:20px 6px;background:#fff;border:1px solid #d8e5dd;border-radius:18px;cursor:pointer;font:inherit;box-shadow:0 4px 16px #087a4814}
 .tile:hover{border-color:#087a48;transform:translateY(-3px)}.tile b{display:block;margin-bottom:8px;color:#087a48}.tile:nth-child(even) b{color:#d2203a}
-.tile span{font-weight:600}.foot{margin-top:44px;color:#678;font-size:14px}.foot b{color:#d2203a}
+.tile span{font-weight:600}html.dark body{background:linear-gradient(160deg,#0d1712 55%,#12291c)!important;color:#e8f2ec!important}html.dark .tile,html.dark input{background:#16241c!important;color:#e8f2ec!important;border-color:#2a4436!important}html.dark .sub,html.dark .foot{color:#9db8a9!important}.foot{margin-top:44px;color:#678;font-size:14px}.foot b{color:#d2203a}
 </style><div style="margin-top:9vh"><svg width="230" height="115" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg></div><h1>SF <i>Surf</i></h1>
 <div class="tag" id="tagline">متصفح خفيف آمن غير ربحي</div>
 <p class="sub" id="sub">في خدمة الناس — لا إعلانات، لا تتبع، لا بيع بيانات.</p>
@@ -281,6 +281,31 @@ fn clear_cookies(view: &WebView) -> bool {
         }
     }
 }
+// الوضع الليلي للمواقع: نخبر WebView2 بتفضيل اللون، والمواقع اللي
+// تدعم prefers-color-scheme تتبدّل وحدها. بلا فلتر قسري ثقيل.
+fn apply_color_scheme(view: &WebView, dark: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows_core::Interface;
+    use wry::WebViewExtWindows;
+    unsafe {
+        if let Ok(wv) = view.webview().cast::<ICoreWebView2_13>() {
+            if let Ok(profile) = wv.Profile() {
+                let _ = profile.SetPreferredColorScheme(if dark {
+                    COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK
+                } else { COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT });
+            }
+        }
+    }
+}
+fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::path::Path, on: bool) {
+    if !on { return; }
+    let mut urls: Vec<String> = vec![]; let mut act = 0usize;
+    for t in tabs { if let Ok(u) = t.view.url() { if u.starts_with("http") {
+        if t.id == active { act = urls.len(); } urls.push(u); } } }
+    urls.truncate(30);
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(file, json!({"urls": urls, "active": act}).to_string());
+}
 fn downloads_dir() -> std::path::PathBuf {
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
@@ -294,7 +319,7 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
@@ -302,7 +327,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     let (ad_on, ad_white) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>()) };
     let panel = settings_panel(url).unwrap_or("");
     let is_settings = !panel.is_empty();
-    let init = format!("window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
+    let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
         .with_initialization_script(&init)
@@ -332,7 +357,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if is_settings { builder.with_html(html(SETTINGS)) }
         else if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad);
+    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad); apply_color_scheme(&view, dark);
     Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into() })
 }
 
@@ -610,6 +635,24 @@ fn main() {
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
         count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
         ck_block, ck_clear_close, ck_white, ck_stripped: 0 }));
+    let theme_file = dir.join("theme.txt");
+    let mut dark = std::fs::read_to_string(&theme_file).map(|v| v.trim() == "dark").unwrap_or(false);
+    let restore_file = dir.join("restore.txt");
+    let mut restore_on = std::fs::read_to_string(&restore_file).map(|v| v.trim() != "off").unwrap_or(true);
+    let session_file = dir.join("session.json");
+    let mut restore_urls: Vec<String> = vec![]; let mut restore_active = 0usize; let mut restoring = false;
+    if restore_on {
+        if let Ok(v) = std::fs::read_to_string(&session_file).map(|t| serde_json::from_str::<serde_json::Value>(&t)) {
+            if let Ok(v) = v {
+                restore_urls = v["urls"].as_array().map(|a| a.iter().filter_map(|u| u.as_str()
+                    .filter(|u| u.starts_with("http")).map(|u| u.to_string())).collect()).unwrap_or_default();
+                restore_active = v["active"].as_u64().unwrap_or(0) as usize;
+            }
+        }
+    }
+    let fav_file = dir.join("favorites.json");
+    let mut favorites: Vec<serde_json::Value> = std::fs::read_to_string(&fav_file).ok()
+        .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let hist_file = dir.join("history.json");
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
@@ -631,6 +674,7 @@ fn main() {
         let mut open: Option<String> = None;
         match event {
             Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == w.id() => {
+                save_session(&tabs, active, &dir, &session_file, restore_on);
                 if ad.lock().unwrap().ck_clear_close { clear_cookies(&ui); }
                 *flow = ControlFlow::Exit; return; }
             Event::WindowEvent { window_id, event: WindowEvent::Focused(true), .. } if popup.as_ref().map(|(pw, _)| pw.id()) == Some(window_id) => { pop_focused = true; return; }
@@ -730,8 +774,12 @@ fn main() {
                 let current_url = || web_idx.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
                     "ready" => { let (need, why) = match needs_install() { Some(w) => (true, w), None => (false, "") };
-                        let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setInstallState({need},'{why}')"));
-                        if tabs.is_empty() { open = Some(String::new()) } }
+                        apply_color_scheme(&ui, dark);
+                        let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setThemeState({dark});setInstallState({need},'{why}')"));
+                        if tabs.is_empty() {
+                            if restore_on && !restore_urls.is_empty() { restoring = true; open = Some(restore_urls.remove(0)); }
+                            else { open = Some(String::new()) }
+                        } }
                     // Installation propre en un clic depuis archive/temp.
                     "selfinstall" => {
                         match self_install() {
@@ -808,6 +856,41 @@ fn main() {
                             Err(e) => { let _ = ui.evaluate_script(&format!("updError({})", json!(e))); }
                         }
                     }
+                     "themetoggle" => { dark = !dark;
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&theme_file, if dark { "dark" } else { "light" });
+                        apply_color_scheme(&ui, dark);
+                        let js = format!("typeof sfSetTheme=='function'&&sfSetTheme({dark});typeof setThemeState=='function'&&setThemeState({dark},{restore_on})");
+                        let _ = ui.evaluate_script(&js);
+                        if let Some((_, pv)) = &popup { apply_color_scheme(pv, dark); let _ = pv.evaluate_script(&js); }
+                        for t in &tabs { apply_color_scheme(&t.view, dark); let _ = t.view.evaluate_script(&js); } }
+                    "themeget" => { panel_js(&tabs, &popup, &format!("setThemeState({dark},{restore_on})")); }
+                    "restoretoggle" => { restore_on = !restore_on;
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&restore_file, if restore_on { "on" } else { "off" });
+                        if !restore_on { let _ = std::fs::remove_file(&session_file); }
+                        else { save_session(&tabs, active, &dir, &session_file, true); }
+                        panel_js(&tabs, &popup, &format!("setThemeState({dark},{restore_on})")); }
+                    "favget" => { panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites))); }
+                    "favtoggle" => { let url = current_url();
+                        if url.starts_with("http") {
+                            if favorites.iter().any(|f| f["url"] == url.as_str()) {
+                                favorites.retain(|f| f["url"] != url.as_str());
+                            } else {
+                                let title = web_idx.map(|i| tabs[i].title.clone()).unwrap_or_else(|| url.clone());
+                                favorites.insert(0, json!({"title": title, "url": url, "ts": now_secs()}));
+                                favorites.truncate(200);
+                            }
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(&fav_file, serde_json::to_string(&favorites).unwrap_or_default());
+                            panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites)));
+                        } }
+                    "favdel" => { favorites.retain(|f| f["url"] != arg);
+                        let _ = std::fs::write(&fav_file, serde_json::to_string(&favorites).unwrap_or_default());
+                        panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites))); }
+                    "favclear" => { favorites.clear(); let _ = std::fs::write(&fav_file, "[]");
+                        panel_js(&tabs, &popup, "setFavs([])"); }
+                    "favopen" if arg.starts_with("http") => open = Some(arg.into()),
                     "adget" => { { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "ckget" => { let js = { let st = ad.lock().unwrap(); ck_state_js(&st) }; panel_js(&tabs, &popup, &js); }
                     "cktoggle3p" => { { let mut st = ad.lock().unwrap(); st.ck_block = !st.ck_block; }
@@ -906,7 +989,7 @@ fn main() {
                             if popup.is_none() {
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
                                     .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
-                                    .with_inner_size(LogicalSize::new(320.0, 760.0)).build(target).ok();
+                                    .with_inner_size(LogicalSize::new(320.0, 820.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
                                     if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
@@ -923,7 +1006,7 @@ fn main() {
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
-                                pw.set_inner_size(LogicalSize::new(320.0, 760.0));
+                                pw.set_inner_size(LogicalSize::new(320.0, 820.0));
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
                                 let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
@@ -991,14 +1074,23 @@ fn main() {
             }
             _ => return,
         }
-        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone()) {
-            if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
+        if let Some(u) = open {
+            let mut opens = vec![u];
+            if restoring { opens.extend(restore_urls.drain(..)); }
+            let first_new = tabs.len();
+            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark) {
+                if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
+            if restoring { restoring = false;
+                if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
+        }
         for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active); }
         let url = match tabs.iter().find(|t| t.id == active) {
             Some(t) if t.settings => format!("sf://settings/{}", t.panel),
             Some(t) => t.view.url().ok().filter(|u| u.starts_with("http")).unwrap_or_default(),
             None => String::new() };
-        let state = json!({"active": active, "url": url, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});
+        let is_fav = favorites.iter().any(|f| f["url"] == url.as_str());
+        save_session(&tabs, active, &dir, &session_file, restore_on);
+        let state = json!({"active": active, "url": url, "fav": is_fav, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});
         let _ = ui.evaluate_script(&format!("render({state})"));
         panel_js(&tabs, &popup, &format!("setTabs({})", tabs.len()));
     });

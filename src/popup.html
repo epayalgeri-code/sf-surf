@@ -4,10 +4,10 @@ button,input{font:inherit}
 #card{margin:10px;background:rgba(255,255,255,.99);border:1px solid #dce9e0;border-radius:18px;box-shadow:0 24px 54px rgba(16,35,26,.22),0 3px 10px rgba(16,35,26,.10);padding:10px;opacity:1;transform:none;transform-origin:top left;animation:popin .2s cubic-bezier(.22,1,.36,1)}@keyframes popin{from{opacity:0;transform:translateY(-8px) scale(.97)}}
 #card.show{opacity:1;transform:none}
 .ttl{font-size:11px;font-weight:700;letter-spacing:.4px;color:#8aa196;padding:4px 10px 8px}.ttl i{color:#d2203a;font-style:normal}
-.pb{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;text-align:right;padding:11px 10px;border-radius:13px;font-size:14px;cursor:pointer;color:#10231a;transition:background .16s,transform .16s}
+.pb{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;text-align:right;padding:8px 10px;border-radius:13px;font-size:14px;cursor:pointer;color:#10231a;transition:background .16s,transform .16s}
 .pb:hover{background:#f0f8f3;transform:translateX(-2px)}.pb:active{transform:scale(.985)}
 .pb small{display:block;color:#71857a;font-size:11.5px;margin-top:2px;line-height:1.45}
-.ic{color:#087a48;flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:#e6f4ec;box-shadow:inset 0 0 0 1px #cfe6d7}
+.ic{color:#087a48;flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:#e6f4ec;box-shadow:inset 0 0 0 1px #cfe6d7}
 .pb.alt .ic{color:#d2203a;background:#fdebee;box-shadow:inset 0 0 0 1px #f6cfd5}
 .tx{flex:1}.tx b{font-size:14px;font-weight:600}
 .ar{color:#b3c4ba;font-size:15px;transition:transform .18s,color .18s}.pb:hover .ar{transform:translateX(-3px);color:#087a48}
@@ -42,11 +42,24 @@ button,input{font:inherit}
 #askrow{display:flex;gap:6px}#ask{flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px}
 #send{background:#087a48;color:#fff;border:0;border-radius:9px;padding:7px 14px;font-weight:700;cursor:pointer}
 ul{margin:6px 0;padding-inline-start:18px;line-height:1.9}
+html.dark body{background:#0d1712!important;color:#e8f2ec!important}
+html.dark button,html.dark input,html.dark .card,html.dark #pc,html.dark #card,html.dark .tile,html.dark .chip,html.dark .navb{background:#16241c!important;color:#e8f2ec!important;border-color:#2a4436!important}
+html.dark #top{background:linear-gradient(#122019,#0d1712)}
+html.dark .pb{color:#e8f2ec}html.dark .pb:hover{background:#1c2f24}html.dark .ttl,html.dark small,html.dark .sub,html.dark .foot{color:#9db8a9!important}
+html.dark #chat{background:#101c15}html.dark .bub.bot{background:#1a2b21;color:#e8f2ec;border-color:#2a4436}
+html.dark .ic{background:#1d3327!important}html.dark .sep{background:#243a2e}
+html.dark .big{background:#d2203a!important;color:#fff!important;border-color:#d2203a!important}
+html.dark .navb.on,html.dark #new,html.dark #send{background:#087a48!important;color:#fff!important}
+html.dark a{color:#4ade9e}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <div id="card">
 <div id="menu">
 <div class="ttl" style="display:flex;align-items:center;gap:8px"><svg width="52" height="26" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg><span data-k="menuTitle">قائمة SF Surf — خفيف · آمن · غير ربحي</span></div>
+<button class="pb" id="nightb"><span class="ic" data-icon="moon" data-size="20"></span><span class="tx"><b data-k="night">الوضع الليلي</b><small id="nightState"></small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb alt" data-p="fav"><span class="ic" data-icon="star" data-size="20"></span><span class="tx"><b data-k="fav">المفضلة</b><small data-k="favD">مواقعك المحفوظة، محلياً فقط</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
 <button class="pb" id="pip"><span class="ic" data-icon="pip" data-size="20"></span><span class="tx"><b data-k="pip">فيديو عائم PiP</b><small data-k="pipD">الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb alt" data-p="sec"><span class="ic" data-icon="shield" data-size="20"></span><span class="tx"><b data-k="sec">الأمان</b><small data-k="secD">الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
@@ -75,7 +88,7 @@ const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),men
 let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
-function showMenu(){curPanel=null;panel.style.display='none';menu.style.display='block';send('popsize|320|760');
+function showMenu(){curPanel=null;panel.style.display='none';menu.style.display='block';send('popsize|320|820');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
 const P={
 get sec(){return `<h2>${sfIcon('shield',24)} ${T.secH}</h2><div class="grid">
@@ -196,10 +209,12 @@ function applyLang(){document.querySelectorAll('[data-k]').forEach(e=>{if(T[e.da
 document.getElementById('back').innerHTML=sfIcon(LANG=='ar'?'chevR':'chevL',15)+' '+T.backBtn;document.getElementById('x').innerHTML=sfIcon('x',14)+' '+T.close;
 document.querySelectorAll('.pb').forEach(b=>b.style.textAlign=LANG=='ar'?'right':'left');
 document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›')}
-function setLang(l){setLangBase(l);applyLang();if(curPanel)show(curPanel)}
+function setLang(l){setLangBase(l);applyLang();setThemeState(isDark);if(curPanel)show(curPanel)}
 applyLang();
 send('popready');
 document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{send('settings|'+b.dataset.p);send('popclose')});
+let isDark=false;function setThemeState(dark){isDark=!!dark;sfSetTheme(dark);const e=document.getElementById('nightState');if(e)e.textContent=T.nightD+' — '+(dark?T.adOn:T.adOff)}
+document.getElementById('nightb').onclick=()=>send('themetoggle');
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('back').onclick=showMenu;
 document.getElementById('x').onclick=()=>send('popclose');

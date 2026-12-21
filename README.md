@@ -13,6 +13,17 @@ browsers, without ads, tracking, or selling user data — ever.
 
 ## Features today / المزايا الحالية
 
+- **Night mode** (⋮ menu + Settings → Appearance, moon icon, 7 languages):
+  a dark look applied to the toolbar, homepage, settings page and ⋮ menu,
+  saved on your device. Web pages that support `prefers-color-scheme`
+  follow via WebView2's preferred color scheme — no forced heavy filter.
+  **الوضع الليلي** في قائمة ⋮ والإعدادات: مظهر داكن للواجهة والصفحة
+  الرئيسية والإعدادات والقائمة، يُحفظ على جهازك، والمواقع الداعمة تتبع.
+- **Favorites + session restore** (star in the toolbar, Settings →
+  Favorites, 7 languages): save sites locally only; open tabs come back
+  when you reopen SF Surf (optional toggle in Settings → Appearance).
+  **المفضلة + استرجاع الجلسة**: النجمة تحفظ الموقع محلياً، والتبويبات
+  ترجع عند إعادة الفتح (اختياري).
 - Real native WebView2 tabs on top, Chrome-style (no iframe, no space-eating sidebar).
   تبويبات حقيقية في الأعلى كيما Chrome، بلا شريط جانبي يأكل المساحة.
 - Arabic homepage with search and shortcuts (Google, YouTube, Bing, Wikipedia, ORNBUZZ).
