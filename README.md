@@ -1,5 +1,7 @@
 # SF Surf
 
+<p align="center"><img src="assets/logo.svg" alt="SF Surf" width="420"></p>
+
 **متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤** — A light, safe, non-profit browser.
 
 SF Surf is a free, non-profit Windows browser built in Rust (tao + wry / WebView2),
@@ -76,10 +78,10 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.7 (full 7-language UI: every panel, assistant, toast, placeholder and tooltip switches live, RTL only for Arabic; legal pack: LICENSE/TRADEMARK/PRIVACY/SECURITY/CONTRIBUTING/THIRD_PARTY_NOTICES. Before: 0.1.6 publisher metadata; 0.1.5 startup-hang fix: 0.1.4 could freeze on open — a double mutex lock in tab creation deadlocked the UI thread; adblock filtering now never blocks WebView2's resource thread, blocked-event notifications are throttled, and lightweight events no longer trigger full re-renders. Light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
+  Current version: 0.1.8 (Leonardo's chosen logo integrated in three variants: rounded-square app icon for exe/taskbar/window, color symbol + wordmark on homepage/top/README, monochrome in the transparency panel; clean vector recreation of the chosen raster. Before: 0.1.7 full 7-language UI: every panel, assistant, toast, placeholder and tooltip switches live, RTL only for Arabic; legal pack: LICENSE/TRADEMARK/PRIVACY/SECURITY/CONTRIBUTING/THIRD_PARTY_NOTICES. Before: 0.1.6 publisher metadata; 0.1.5 startup-hang fix: 0.1.4 could freeze on open — a double mutex lock in tab creation deadlocked the UI thread; adblock filtering now never blocks WebView2's resource thread, blocked-event notifications are throttled, and lightweight events no longer trigger full re-renders. Light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
   completion toast — open file / show in folder — plus a local History list
   in the ⋮ menu: search, open, delete, clear all, today/earlier; ⋮ menu fix
-  from 0.1.3 kept). Note: updating *to* 0.1.7 from an older build
+  from 0.1.3 kept). Note: updating *to* 0.1.8 from an older build
   still uses the old flow; in-browser updates apply from 0.1.2 onward, and
   the Windows behaviour is to be confirmed on a real PC.
   **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —

@@ -20,7 +20,7 @@ button.go{background:#087a48;color:#fff;border:0;border-radius:999px;padding:13p
 .tile{width:128px;padding:20px 6px;background:#fff;border:1px solid #d8e5dd;border-radius:18px;cursor:pointer;font:inherit;box-shadow:0 4px 16px #087a4814}
 .tile:hover{border-color:#087a48;transform:translateY(-3px)}.tile b{display:block;font-size:30px;margin-bottom:6px}
 .tile span{font-weight:600}.foot{margin-top:44px;color:#678;font-size:14px}.foot b{color:#d2203a}
-</style><svg width="110" height="110" viewBox="0 0 1024 1024" aria-label="SF Surf" style="margin-top:9vh"><rect x="24" y="24" width="976" height="976" rx="220" fill="#fff" stroke="#087a48" stroke-width="18"/><text x="140" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#087a48">S</text><text x="530" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#d2203a">F</text><path d="M120 800 Q315 710 512 800 T904 800" fill="none" stroke="#087a48" stroke-width="52" stroke-linecap="round"/><path d="M120 880 Q315 800 512 880 T904 880" fill="none" stroke="#d2203a" stroke-width="46" stroke-linecap="round"/></svg><h1>SF <i>Surf</i></h1>
+</style><div style="margin-top:9vh"><svg width="230" height="115" viewBox="0 0 1000 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></svg></div><h1>SF <i>Surf</i></h1>
 <div class="tag" id="tagline">متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤</div>
 <p class="sub" id="sub">في خدمة الناس — لا إعلانات، لا تتبع، لا بيع بيانات.</p>
 <form onsubmit="event.preventDefault();ipc.postMessage('search|'+q.value)"><input id=q placeholder="ابحث أو اكتب عنواناً…" autofocus><button class=go id="go">ابحث</button></form>
@@ -43,27 +43,32 @@ if(window.__lang)setLangBase(window.__lang);applyLang();
 
 const I18N: &str = include_str!("i18n.js");
 fn html(s: &str) -> String { s.replace("/*__I18N__*/", I18N) }
-// Icône fenêtre dessinée en code (aucune dépendance, ~0 poids) : carré blanc
-// arrondi, S vert + F rouge stylisés en barres, vague surf verte/rouge.
+// Window icon = Leonardo's chosen logo (green S + red F) drawn as polygons
+// in a white rounded square; same paths as assets/icon.svg. No dependency.
 fn window_icon() -> Option<tao::window::Icon> {
+    const G: &[(f32, f32)] = &[(0.380,0.040),(0.315,0.055),(0.258,0.097),(0.215,0.163),(0.187,0.249),(0.178,0.350),(0.188,0.439),(0.213,0.514),(0.250,0.578),(0.295,0.629),(0.345,0.670),(0.366,0.693),(0.377,0.720),(0.377,0.747),(0.366,0.768),(0.345,0.776),(0.430,0.959),(0.484,0.937),(0.524,0.890),(0.550,0.823),(0.561,0.740),(0.555,0.649),(0.536,0.571),(0.505,0.506),(0.468,0.452),(0.428,0.407),(0.392,0.374),(0.375,0.343),(0.370,0.305),(0.378,0.265),(0.397,0.229),(0.427,0.201),(0.455,0.185),(0.483,0.173),(0.511,0.167),(0.539,0.166),(0.554,0.155),(0.526,0.109),(0.492,0.076),(0.454,0.054),(0.413,0.042),(0.380,0.040)];
+    const R: &[(f32, f32)] = &[(0.775,0.040),(0.674,0.301),(0.655,0.316),(0.647,0.343),(0.648,0.372),(0.661,0.394),(0.852,0.400),(0.653,0.687),(0.646,0.770),(0.627,0.843),(0.596,0.903),(0.554,0.946),(0.543,0.917),(0.565,0.832),(0.576,0.748),(0.578,0.665),(0.571,0.584),(0.557,0.505),(0.536,0.433),(0.515,0.365),(0.501,0.298),(0.499,0.228),(0.515,0.160),(0.550,0.111),(0.600,0.075),(0.662,0.052),(0.735,0.041)];
+    fn inside(poly: &[(f32, f32)], x: f32, y: f32) -> bool {
+        let mut c = false; let mut j = poly.len() - 1;
+        for i in 0..poly.len() {
+            let (xi, yi) = poly[i]; let (xj, yj) = poly[j];
+            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi { c = !c; }
+            j = i;
+        } c
+    }
     let n = 64usize; let mut rgba = vec![0u8; n * n * 4];
-    let mut px = |x: usize, y: usize, c: [u8; 4]| { let i = (y * n + x) * 4; rgba[i..i + 4].copy_from_slice(&c); };
     for y in 0..n { for x in 0..n {
         let (fx, fy) = (x as f32 / n as f32, y as f32 / n as f32);
         let corner = ((fx - 0.5).abs() - 0.28).max(0.0).hypot((fy - 0.5).abs() - 0.28);
         if corner > 0.22 { continue; }
         let mut c = [255, 255, 255, 255];
-        if corner > 0.19 { c = [8, 122, 72, 255]; }
-        // S vert (deux arcs) à gauche, F rouge à droite
-        let s_wave = (fy - 0.42 - 0.16 * ((fx - 0.30) * 9.0).sin()).abs() < 0.055 && fx > 0.14 && fx < 0.46 && fy > 0.18 && fy < 0.66;
-        let f_bar = fx > 0.56 && fx < 0.65 && fy > 0.20 && fy < 0.64;
-        let f_top = fx >= 0.56 && fx < 0.84 && fy > 0.20 && fy < 0.29;
-        let f_mid = fx >= 0.56 && fx < 0.78 && fy > 0.38 && fy < 0.46;
-        let wave_g = (fy - 0.76 - 0.035 * ((fx - 0.12) * 8.0).sin()).abs() < 0.028 && fx > 0.12 && fx < 0.88;
-        let wave_r = (fy - 0.85 - 0.03 * ((fx - 0.12) * 8.0 + 1.6).sin()).abs() < 0.025 && fx > 0.12 && fx < 0.88;
-        if s_wave || wave_g { c = [8, 122, 72, 255]; }
-        if f_bar || f_top || f_mid || wave_r { c = [210, 32, 58, 255]; }
-        px(x, y, c);
+        // symbol box: x 0.11..0.89, y 0.305..0.695 (matches assets/icon.svg)
+        let (sx, sy) = ((fx - 0.11) / 0.78, (fy - 0.305) / 0.39);
+        if (0.0..=1.0).contains(&sx) && (0.0..=1.0).contains(&sy) {
+            if inside(G, sx, sy) { c = [0, 166, 103, 255]; }
+            if inside(R, sx, sy) { c = [218, 25, 70, 255]; }
+        }
+        let i = (y * n + x) * 4; rgba[i..i + 4].copy_from_slice(&c);
     } }
     tao::window::Icon::from_rgba(rgba, n as u32, n as u32).ok()
 }
