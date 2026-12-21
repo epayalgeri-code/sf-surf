@@ -21,14 +21,39 @@ browsers, without ads, tracking, or selling user data — ever.
 - Picture-in-Picture: float the playing video in a small always-on-top window.
   فيديو عائم: الفيديو المشغّل يولي نافذة صغيرة فوق كل شيء.
 - Loading indicator and live tab counter. مؤشر تحميل وعداد تبويبات حي.
-- Local assistant that answers about lightness/security and opens sites by command
-  (e.g. «افتح يوتيوب»). مساعد محلي يجاوب ويفتح المواقع بأوامر نصية.
+- Smart assistant with a professional chat UI (bubbles, typing indicator,
+  quick suggestions): summarizes the current page from its real text,
+  translates/explains selected text, opens sites and searches from natural
+  Arabic/French/English commands, and answers about SF Surf.
+- **Freedom to choose your assistant** — no provider is imposed. A simple
+  in-browser setup wizard lets you pick **Muse (Anthropic)**, **Gemini
+  (Google)**, **ChatGPT (OpenAI)**, or a custom OpenAI-compatible provider,
+  explains step by step how to create your API key at each provider
+  (console.anthropic.com, aistudio.google.com/apikey,
+  platform.openai.com/api-keys), and stores the key **only on your device**
+  — never uploaded, never in this repo. Choose the model, test the
+  connection, switch or delete anytime. Without a key, only the local
+  assistant runs, and the UI says so honestly.
+  **حرية اختيار المساعد**: حتى مزود ما يُفرض عليك. معالج إعداد بسيط
+  يخليك تختار Muse أو Gemini أو ChatGPT أو مزوداً مخصصاً، يشرح خطوة
+  بخطوة كيف تنشئ مفتاحك، ويُحفظ على جهازك فقط — لا يُرفع أبداً.
+  اختيار النموذج، اختبار الاتصال، التبديل أو الحذف في أي وقت.
+  بلا مفتاح يعمل المساعد المحلي فقط، والواجهة تقول ذلك بصراحة.
+  مساعد ذكي بواجهة محادثة محترفة: يلخّص الصفحة الحالية من نصها الحقيقي،
+  يترجم/يشرح النص المحدد، يفتح المواقع ويبحث بأوامر طبيعية عربي/فرنسي/إنجليزي.
 - Tiny footprint: the Windows .exe is about 630 KB. حجم صغير: حوالي 630KB.
+- Automatic updates via GitHub Releases: on startup SF Surf quietly checks
+  once for a newer release and shows a small dismissible «كاين تحديث جديد»
+  pill with a download button (no notice when up to date or offline); the
+  ⋮ menu also has «التحقق من التحديثات». Current version: 0.1.0.
+  تحديثات تلقائية عبر GitHub: عند الإقلاع يتحقق مرة واحدة بهدوء ويظهر
+  إشعار صغير قابل للإغلاق إذا كاين تحديث جديد، مع زر تحميل.
 
 ### Honest status / بصدق
 
 This is an early build. Browsing, tabs, homepage, menu, panels, PiP and the local
-assistant are real. The **encrypted session vault and actually ending sessions are
+assistant (local page summary, selection translation,
+natural open/search commands; real AI only with your own API key) are real. The **encrypted session vault and actually ending sessions are
 still labelled simulations** inside the browser, Lightness Lab module costs are
 estimates (not measurements), and there is no ad blocker or Chromium/CEF engine yet.
 
@@ -64,6 +89,24 @@ from Linux.
 
 The binary is produced under `target/x86_64-pc-windows-gnu/release/`.
 `WebView2Loader.dll` (from the WebView2 SDK / wry) must sit next to the .exe.
+
+## Automatic updates & releasing / التحديثات التلقائية والإصدار
+
+Every update pushed to this repo reaches people automatically:
+كل تحديث يُرفع لهذا الريبو يظهر عند الناس تلقائياً:
+
+1. Bump `version` in `Cargo.toml` (e.g. `0.2.0`). حدّث رقم النسخة في `Cargo.toml`.
+2. Push the code to `main`. ارفع الكود إلى `main`.
+3. Push a tag `vX.Y.Z` (e.g. `git tag v0.2.0 && git push origin v0.2.0`),
+   or run the **Release SF Surf** workflow manually with that tag.
+   ادفع tag بصيغة `vX.Y.Z` أو شغّل workflow يدوياً بنفس الـtag.
+4. GitHub Actions (`.github/workflows/release.yml`) builds on Windows
+   (Rust stable, `x86_64-pc-windows-msvc`), packages `SF-Surf-Windows.zip`
+   (`SF-Surf.exe` + `WebView2Loader.dll` from the official
+   Microsoft.Web.WebView2 NuGet package + README) and publishes a GitHub
+   Release automatically. Users then get the in-browser update notice.
+   يبني GitHub Actions على Windows وينشر Release بالـzip تلقائياً،
+   فيصل إشعار التحديث للمستخدمين داخل المتصفح.
 
 ## Non-profit & privacy / غير ربحي والخصوصية
 

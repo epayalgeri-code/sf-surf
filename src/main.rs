@@ -3,7 +3,8 @@ use serde_json::json;
 use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy}, platform::windows::WindowBuilderExtWindows, window::{Window, WindowBuilder}};
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool) }
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool), Page(String) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool }
 
 const HOME: &str = r#"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
@@ -126,6 +127,7 @@ fn main() {
                 for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); }
                 return;
             }
+            Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } }
             Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") { open = Some(u) } }
             Event::UserEvent(Ev::Title(id, s)) => { if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.title = s } }
             Event::UserEvent(Ev::Load(id, l)) => { if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l } }
@@ -134,7 +136,12 @@ fn main() {
                 let cur = tabs.iter().position(|t| t.id == active);
                 let current_url = || cur.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
-                    "ready" if tabs.is_empty() => open = Some(String::new()),
+                    "ready" => { let _ = ui.evaluate_script(&format!("setVersion('{VERSION}')")); if tabs.is_empty() { open = Some(String::new()) } }
+                    // زر تحميل التحديث: روابط releases الرسمية فقط.
+                    "updates" if arg.starts_with("https://github.com/epayalgeri-code/sf-surf/releases") => open = Some(arg.into()),
+                    // صفحات مفاتيح المزودين الرسمية فقط (معالج اختيار المساعد).
+                    "ext" if ["https://console.anthropic.com/", "https://aistudio.google.com/", "https://platform.openai.com/"]
+                        .iter().any(|h| arg.starts_with(h)) => open = Some(arg.into()),
                     "new" => open = Some(String::new()),
                     "dup" => open = Some(current_url()),
                     "reopen" => open = closed.pop(),
@@ -152,7 +159,7 @@ fn main() {
                             if popup.is_none() {
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
                                     .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
-                                    .with_inner_size(LogicalSize::new(320.0, 436.0)).build(target).ok();
+                                    .with_inner_size(LogicalSize::new(320.0, 502.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
                                     if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
@@ -168,10 +175,10 @@ fn main() {
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
-                                pw.set_inner_size(LogicalSize::new(320.0, 436.0));
+                                pw.set_inner_size(LogicalSize::new(320.0, 502.0));
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
-                                let _ = pv.evaluate_script(&format!("setTabs({});showMenu()", tabs.len()));
+                                let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setTabs({});showMenu()", tabs.len()));
                                 pop_open = true; pop_focused = false; pop_opened = std::time::Instant::now(); last_menu = std::time::Instant::now();
                                 let _ = ui.evaluate_script("setDots(true)");
                             }
@@ -190,10 +197,18 @@ fn main() {
                         let ph: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(436.0);
                         if let Some((pw, _)) = &popup { pw.set_inner_size(LogicalSize::new(pw_.clamp(200.0, 900.0), ph.clamp(200.0, 900.0))); }
                     }
+                    "pagetext" => { if let Some(i) = cur { let p2 = p.clone();
+                        let _ = tabs[i].view.evaluate_script_with_callback(
+                            "({title:document.title,sel:String(getSelection()||''),text:(document.body?document.body.innerText:'').slice(0,9000)})",
+                            move |r| { let _ = p2.send_event(Ev::Page(r)); }); } }
+                    "translate" if !arg.trim().is_empty() => {
+                        let q: String = arg.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                        open = Some(format!("https://translate.google.com/?sl=auto&tl=ar&op=translate&text={q}")); }
                     "pip" => { if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(PIP); } }
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
-                               "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com"]
+                               "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
+                               "https://www.facebook.com", "https://github.com"]
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => open = Some(arg.into()),
                     "search" if !arg.trim().is_empty() => open = Some(address(arg)),
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }

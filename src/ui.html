@@ -19,10 +19,14 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 #dots,#pipb{width:40px;font-size:17px;border-radius:999px;font-weight:700}
 #dots:hover,#pipb:hover{color:#087a48}
 #dots.on{background:#087a48;color:#fff;border-color:#087a48}
+#upd{display:none;align-items:center;gap:6px;background:#087a48;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px #087a4840;animation:up .35s cubic-bezier(.22,1,.36,1)}
+@keyframes up{from{opacity:0;transform:translateY(-6px)}}
+#upd button{border:0;padding:3px 10px;border-radius:999px;font-weight:700}
+#updDl{background:#fff;color:#087a48}#updLater{background:transparent;color:#fff;padding:3px 6px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div id="top">
-<div id="tabsrow"><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
+<div id="tabsrow"><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span id="updTx">⬆ كاين تحديث جديد</span><button id="updDl">تحميل</button><button id="updLater" title="لاحقاً">✕</button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
 <div id="bar"><button id="back" title="رجوع">›</button><button id="fwd" title="تقدم">‹</button><button id="reload" title="تحديث">⟳</button><button id="stop" title="إيقاف">✕</button><input id="url" placeholder="العنوان أو البحث…"><button id="pipb" title="فيديو عائم PiP">🗔</button><button id="dots" title="القائمة">⋮</button></div>
 </div>
 <div id="load"></div>
@@ -47,4 +51,18 @@ document.getElementById('pipb').onclick=()=>send('pip');
 function setDots(on){dots.classList.toggle('on',!!on)}
 addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
 send('ready');
+// فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
+// لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.
+let VERSION='0.1.0',updUrl='https://github.com/epayalgeri-code/sf-surf/releases/latest';
+function setVersion(v){VERSION=v}
+const cmpV=(a,b)=>{const x=a.replace(/^v/,'').split('.').map(Number),y=b.replace(/^v/,'').split('.').map(Number);
+for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0};
+setTimeout(async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),6000);
+const r=await fetch('https://api.github.com/repos/epayalgeri-code/sf-surf/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});
+if(!r.ok)return;const j=await r.json();
+if(j.tag_name&&cmpV(j.tag_name,VERSION)>0){updUrl=j.html_url||updUrl;
+document.getElementById('updTx').textContent='⬆ كاين تحديث جديد '+j.tag_name;
+document.getElementById('upd').style.display='flex'}}catch(e){}},1500);
+document.getElementById('updDl').onclick=()=>{send('updates|'+updUrl);document.getElementById('upd').style.display='none'};
+document.getElementById('updLater').onclick=()=>document.getElementById('upd').style.display='none';
 </script>
