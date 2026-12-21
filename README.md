@@ -53,6 +53,14 @@ browsers, without ads, tracking, or selling user data — ever.
   Windows .exe, sources in `assets/` (SVG/PNG/ICO). أيقونة SF Surf:
   S خضراء وF حمراء فوق موجة، في الأعلى والصفحة الرئيسية وداخل الـexe.
 - Tiny footprint: the Windows .exe stays well under 1 MB. حجم صغير: أقل من 1MB.
+- **Downloads & History** (⋮ menu, 7 languages): downloads save to your
+  Downloads folder (unique names) with a start/complete toast and buttons to
+  open the file, show it in the folder, or open the Downloads folder.
+  History records title/URL/time **locally only** (history.json on your
+  device), with search, click-to-open, delete and clear-all. No private mode
+  yet, so history is recorded until you clear it.
+  **التحميلات والسجل**: التحميل يروح لمجلد التحميل مع إشعار وأزرار فتح
+  الملف/إظهاره في المجلد/فتح المجلد، والسجل محلي فقط مع بحث ومسح.
 - **In-browser automatic updates** (never sends you to GitHub): on startup
   SF Surf quietly checks once; if a newer release exists it asks simply
   «كاين تحديث جديد vX — تدير التحديث؟» with **موافق / لاحقاً** (localized
@@ -61,7 +69,10 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.3 (fix: ⋮ menu reliably opens — guarded language storage, menu card visible without JS, popup ready handshake). Note: updating *to* 0.1.3 from an older build
+  Current version: 0.1.4 (real downloads to the Downloads folder with a
+  completion toast — open file / show in folder — plus a local History list
+  in the ⋮ menu: search, open, delete, clear all, today/earlier; ⋮ menu fix
+  from 0.1.3 kept). Note: updating *to* 0.1.4 from an older build
   still uses the old flow; in-browser updates apply from 0.1.2 onward, and
   the Windows behaviour is to be confirmed on a real PC.
   **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —

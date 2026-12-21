@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool), Page(String) }
+enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool }
 
 const HOME: &str = r##"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
@@ -79,8 +79,21 @@ fn address(s: &str) -> String {
     let q: String = s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     format!("https://www.google.com/search?q={q}")
 }
+fn downloads_dir() -> std::path::PathBuf {
+    let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
+        .unwrap_or_else(std::env::temp_dir);
+    let _ = std::fs::create_dir_all(&d); d
+}
+fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
+    if !path.exists() { return path; }
+    let stem = path.file_stem().and_then(|v| v.to_str()).unwrap_or("file").to_string();
+    let ext = path.extension().and_then(|v| v.to_str()).map(|e| format!(".{e}")).unwrap_or_default();
+    for i in 1..1000 { path.set_file_name(format!("{stem} ({i}){ext}")); if !path.exists() { break; } }
+    path
+}
+fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str) -> Option<Tab> {
-    let (a, b, c, d) = (p.clone(), p.clone(), p.clone(), p.clone());
+    let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
         .with_initialization_script(&format!("window.__lang='{lang}';{KEYS}"))
@@ -94,8 +107,20 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             }
         })
         .with_document_title_changed_handler(move |t| { let _ = b.send_event(Ev::Title(id, t)); })
-        .with_on_page_load_handler(move |e, _| { let _ = c.send_event(Ev::Load(id, matches!(e, PageLoadEvent::Started))); })
-        .with_new_window_req_handler(move |u, _| { let _ = d.send_event(Ev::Open(u)); NewWindowResponse::Deny });
+        .with_on_page_load_handler(move |ev, u| { let _ = c.send_event(Ev::Load(id, matches!(ev, PageLoadEvent::Started), u)); })
+        .with_new_window_req_handler(move |u, _| { let _ = d.send_event(Ev::Open(u)); NewWindowResponse::Deny })
+        // Téléchargements réels : dossier Downloads, nom unique, retour UI.
+        // Sans ces handlers, WebView2 ne montre rien et l'utilisateur croit
+        // que « ça ne télécharge pas ».
+        .with_download_started_handler(move |_url, path| {
+            let name = path.file_name().and_then(|v| v.to_str()).unwrap_or("download").to_string();
+            *path = unique_path(downloads_dir().join(&name));
+            let _ = e.send_event(Ev::DlStart(name)); true
+        })
+        .with_download_completed_handler(move |_url, path, ok| {
+            let name = path.as_ref().and_then(|v| v.to_str()).unwrap_or("").to_string();
+            let _ = f.send_event(Ev::DlDone(name, ok));
+        });
     let builder = if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
     Some(Tab { id, view: builder.build_as_child(w).ok()?, title: if url.is_empty() { "الصفحة الرئيسية".into() } else { "تبويب جديد".into() }, loading: false })
 }
@@ -157,6 +182,10 @@ fn main() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
         if let Some(d) = exe.parent() { let _ = std::fs::remove_file(d.join("WebView2Loader.dll.old")); }
     }
+    let hist_file = dir.join("history.json");
+    let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
+        .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut last_dl: Option<std::path::PathBuf> = None;
     let mut upd_files: Vec<(String, std::path::PathBuf, u64)> = vec![];
     let mut upd_cur: Option<std::path::PathBuf> = None;
     let (mut tabs, mut active, mut next, mut closed): (Vec<Tab>, u32, u32, Vec<String>) = (vec![], 0, 1, vec![]);
@@ -212,8 +241,32 @@ fn main() {
             }
             Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } }
             Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") { open = Some(u) } }
-            Event::UserEvent(Ev::Title(id, s)) => { if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.title = s } }
-            Event::UserEvent(Ev::Load(id, l)) => { if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l } }
+            Event::UserEvent(Ev::Title(id, s)) => {
+                let mut url = String::new();
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.title = s.clone(); url = t.view.url().unwrap_or_default(); }
+                if url.starts_with("http") && !s.trim().is_empty() {
+                    if let Some(h) = history.iter_mut().find(|h| h["url"] == url.as_str()) { h["title"] = json!(s); }
+                    let _ = std::fs::create_dir_all(&dir);
+                    let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default());
+                }
+            }
+            Event::UserEvent(Ev::Load(id, l, u)) => {
+                let mut title = String::new();
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) { t.loading = l; title = t.title.clone(); }
+                if !l && u.starts_with("http") {
+                    history.retain(|h| h["url"] != u.as_str());
+                    history.insert(0, json!({"title": title, "url": u, "ts": now_secs()}));
+                    history.truncate(500);
+                    let _ = std::fs::create_dir_all(&dir);
+                    let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default());
+                }
+            }
+            Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); }
+            Event::UserEvent(Ev::DlDone(path, ok)) => {
+                let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
+                if ok && !path.is_empty() { last_dl = Some(std::path::PathBuf::from(&path)); }
+                let _ = ui.evaluate_script(&format!("dlDone({}, {})", json!(name), ok));
+            }
             Event::UserEvent(Ev::Cmd(c)) => {
                 let (cmd, arg) = c.split_once('|').unwrap_or((&c, ""));
                 let cur = tabs.iter().position(|t| t.id == active);
@@ -268,6 +321,15 @@ fn main() {
                         upd_files.clear();
                         let _ = ui.evaluate_script("updBusy=false;updTx().textContent=T.updFail;updEl().style.display='flex'");
                     }
+                    "histget" => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("setHistory({})", json!(history))); } }
+                    "histdel" => { let ts: u64 = arg.parse().unwrap_or(0); history.retain(|h| h["ts"].as_u64() != Some(ts));
+                        let _ = std::fs::write(&hist_file, serde_json::to_string(&history).unwrap_or_default()); }
+                    "histclear" => { history.clear(); let _ = std::fs::write(&hist_file, "[]"); }
+                    "histopen" if arg.starts_with("http") => open = Some(arg.into()),
+                    "dlfolder" => { let _ = std::process::Command::new("explorer.exe").arg(downloads_dir()).spawn(); }
+                    "dlshow" => { match &last_dl { Some(f) if f.exists() => { let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{}", f.display())).spawn(); }
+                        _ => { let _ = std::process::Command::new("explorer.exe").arg(downloads_dir()).spawn(); } } }
+                    "dlfile" => { if let Some(f) = &last_dl { if f.exists() { let _ = std::process::Command::new("explorer.exe").arg(f).spawn(); } } }
                     "new" => open = Some(String::new()),
                     "dup" => open = Some(current_url()),
                     "reopen" => open = closed.pop(),
@@ -285,7 +347,7 @@ fn main() {
                             if popup.is_none() {
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
                                     .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
-                                    .with_inner_size(LogicalSize::new(320.0, 566.0)).build(target).ok();
+                                    .with_inner_size(LogicalSize::new(320.0, 700.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
                                     if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
@@ -302,7 +364,7 @@ fn main() {
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
-                                pw.set_inner_size(LogicalSize::new(320.0, 566.0));
+                                pw.set_inner_size(LogicalSize::new(320.0, 700.0));
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
                                 let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));

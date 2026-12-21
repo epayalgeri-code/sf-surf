@@ -15,7 +15,7 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 #bar{display:flex;gap:6px;margin-top:6px}
 #url{flex:1;cursor:text;border-radius:999px;padding:8px 14px;direction:ltr;text-align:left}
 #load{position:fixed;top:90px;right:0;height:3px;width:0;background:linear-gradient(90deg,#087a48,#d2203a);transition:width .3s;z-index:9}
-#load.go{width:85%}
+#load.go{width:85%}#dltoast{display:none;position:fixed;top:96px;inset-inline-end:10px;z-index:20;background:#087a48;color:#fff;border-radius:14px;padding:10px 14px;font-weight:700;box-shadow:0 10px 30px #0003;align-items:center;gap:8px;max-width:70%}#dltoast button{border:0;border-radius:999px;font-weight:700}
 #dots,#pipb{width:40px;font-size:17px;border-radius:999px;font-weight:700}
 #dots:hover,#pipb:hover{color:#087a48}
 #dots.on{background:#087a48;color:#fff;border-color:#087a48}
@@ -29,7 +29,7 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 <div id="tabsrow"><svg width="30" height="30" viewBox="0 0 1024 1024" aria-label="SF Surf"><rect x="24" y="24" width="976" height="976" rx="220" fill="#fff" stroke="#087a48" stroke-width="30"/><text x="140" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#087a48">S</text><text x="530" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#d2203a">F</text><path d="M120 800 Q315 710 512 800 T904 800" fill="none" stroke="#087a48" stroke-width="60" stroke-linecap="round"/><path d="M120 880 Q315 800 512 880 T904 880" fill="none" stroke="#d2203a" stroke-width="54" stroke-linecap="round"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span id="updTx">⬆ كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
 <div id="bar"><button id="back" title="رجوع">›</button><button id="fwd" title="تقدم">‹</button><button id="reload" title="تحديث">⟳</button><button id="stop" title="إيقاف">✕</button><input id="url" placeholder="العنوان أو البحث…"><button id="pipb" title="فيديو عائم PiP">🗔</button><button id="dots" title="القائمة">⋮</button></div>
 </div>
-<div id="load"></div>
+<div id="load"></div><div id="dltoast"><span id="dltx"></span><button id="dlshowb"></button><button id="dlopenb"></button><button id="dlx">✕</button></div>
 <script>
 /*__I18N__*/
 const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=document.getElementById('dots');
@@ -60,6 +60,16 @@ if(!updBusy)q('updTx').textContent=updTag?T.updAsk.replace('{v}',updTag):T.updNe
 const rtl=LANG=='ar';q('back').textContent=rtl?'›':'‹';q('fwd').textContent=rtl?'‹':'›'}
 function setLang(l){setLangBase(l);applyLang()}
 try{applyLang()}catch(e){}
+let dlTimer=null;
+function dlShow(tx,btns){const e=document.getElementById('dltoast');document.getElementById('dltx').textContent=tx;
+document.getElementById('dlshowb').textContent=T.showInFolder;document.getElementById('dlopenb').textContent=T.openFile;
+document.getElementById('dlshowb').style.display=btns?'':'none';document.getElementById('dlopenb').style.display=btns?'':'none';
+e.style.display='flex';clearTimeout(dlTimer);if(btns)dlTimer=setTimeout(()=>e.style.display='none',12000)}
+function dlStart(n){dlShow('⬇ '+T.dling+' '+n,false)}
+function dlDone(n,ok){dlShow((ok?'✔ ':'✕ ')+(ok?T.dlDone:T.dlFail)+' '+n,ok)}
+document.getElementById('dlshowb').onclick=()=>send('dlshow');
+document.getElementById('dlopenb').onclick=()=>send('dlfile');
+document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';
 send('ready');
 // فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
 // لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.
