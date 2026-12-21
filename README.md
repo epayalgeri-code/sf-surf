@@ -61,7 +61,7 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.2. Note: updating *to* 0.1.2 from an older build
+  Current version: 0.1.3 (fix: ⋮ menu reliably opens — guarded language storage, menu card visible without JS, popup ready handshake). Note: updating *to* 0.1.3 from an older build
   still uses the old flow; in-browser updates apply from 0.1.2 onward, and
   the Windows behaviour is to be confirmed on a real PC.
   **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —

@@ -59,7 +59,7 @@ u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;
 if(!updBusy)q('updTx').textContent=updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=T.ok;q('updLater').textContent=T.later;
 const rtl=LANG=='ar';q('back').textContent=rtl?'›':'‹';q('fwd').textContent=rtl?'‹':'›'}
 function setLang(l){setLangBase(l);applyLang()}
-applyLang();
+try{applyLang()}catch(e){}
 send('ready');
 // فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
 // لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.

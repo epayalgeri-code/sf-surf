@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><style>
 *{box-sizing:border-box}html,body{margin:0;background:transparent;font:13px "Segoe UI",Tahoma,sans-serif;color:#10231a;direction:rtl;overflow:hidden}
 button,input{font:inherit}
-#card{margin:10px;background:rgba(255,255,255,.99);border:1px solid #dce9e0;border-radius:18px;box-shadow:0 24px 54px rgba(16,35,26,.22),0 3px 10px rgba(16,35,26,.10);padding:10px;opacity:0;transform:translateY(-8px) scale(.97);transform-origin:top left;transition:opacity .2s cubic-bezier(.22,1,.36,1),transform .2s cubic-bezier(.22,1,.36,1)}
+#card{margin:10px;background:rgba(255,255,255,.99);border:1px solid #dce9e0;border-radius:18px;box-shadow:0 24px 54px rgba(16,35,26,.22),0 3px 10px rgba(16,35,26,.10);padding:10px;opacity:1;transform:none;transform-origin:top left;animation:popin .2s cubic-bezier(.22,1,.36,1)}@keyframes popin{from{opacity:0;transform:translateY(-8px) scale(.97)}}
 #card.show{opacity:1;transform:none}
 .ttl{font-size:11px;font-weight:700;letter-spacing:.4px;color:#8aa196;padding:4px 10px 8px}.ttl i{color:#d2203a;font-style:normal}
 .pb{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;text-align:right;padding:11px 10px;border-radius:13px;font-size:14px;cursor:pointer;color:#10231a;transition:background .16s,transform .16s}
@@ -134,6 +134,7 @@ document.querySelectorAll('.pb').forEach(b=>b.style.textAlign=LANG=='ar'?'right'
 document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›')}
 function setLang(l){setLangBase(l);applyLang()}
 applyLang();
+send('popready');
 document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('back').onclick=showMenu;

@@ -297,7 +297,8 @@ fn main() {
                             if let Some((pw, pv)) = &popup {
                                 let scale = w.scale_factor();
                                 if let Ok(pos) = w.inner_position() {
-                                    let x = pos.x + ((gx - 10.0) * scale) as i32;
+                                    let max_x = pos.x + w.inner_size().width as i32 - (330.0 * scale) as i32;
+                                    let x = (pos.x + ((gx - 10.0) * scale) as i32).clamp(pos.x, max_x.max(pos.x));
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
@@ -309,6 +310,12 @@ fn main() {
                                 let _ = ui.evaluate_script("setDots(true)");
                             }
                         }
+                    }
+                    "popready" => {
+                        if pop_open { if let Some((pw, pv)) = &popup {
+                            pw.set_visible(true);
+                            let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
+                        } }
                     }
                     "popclose" => {
                         if pop_open {
