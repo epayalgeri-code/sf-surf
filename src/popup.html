@@ -122,7 +122,8 @@ get dl(){return `<h2>${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;ga
 get lang(){return `<h2>${T.langH}</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`},
 get open(){return `<h2>${T.openH}</h2><div class="grid">
 <div class="card"><b>${T.openPromise}</b><ul><li>${T.open1}</li><li>${T.open2}</li><li>${T.open3}</li></ul></div>
-<div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`}};
+<div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div class="card" style="margin-top:8px;text-align:center"><p style="line-height:1.7">${T.coffeeNote}</p><button class="big" id="coffee">${T.coffee}</button><p id="coffeemsg"></p></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`}};
+const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;menu.style.display='none';pc.innerHTML=P[p];
 panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
@@ -163,6 +164,10 @@ const bo=document.getElementById('dlfile');bo.textContent=T.openFile;bo.onclick=
 if(p=='hist'){const q=document.getElementById('hq');q.placeholder=T.histSearch;q.oninput=renderHist;
 const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=>{HIST=[];renderHist();send('histclear')};
 send('histget');renderHist()}
+if(p=='open'){const cb=document.getElementById('coffee');
+if(!DONATE_URL){cb.disabled=true;cb.style.opacity='.55';cb.style.cursor='default';
+document.getElementById('coffeemsg').textContent=T.coffeeSoon}
+else cb.onclick=()=>send('open|'+DONATE_URL)}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
 let HIST=[];
 function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.textContent=on?('✔ '+T.adOn):('✕ '+T.adOff);

@@ -61,12 +61,12 @@ fn window_icon() -> Option<tao::window::Icon> {
         let (fx, fy) = (x as f32 / n as f32, y as f32 / n as f32);
         let corner = ((fx - 0.5).abs() - 0.28).max(0.0).hypot((fy - 0.5).abs() - 0.28);
         if corner > 0.22 { continue; }
-        let mut c = [255, 255, 255, 255];
-        // symbol box: x 0.11..0.89, y 0.305..0.695 (matches assets/icon.svg)
-        let (sx, sy) = ((fx - 0.11) / 0.78, (fy - 0.305) / 0.39);
+        let mut c = [10, 46, 33, 255];
+        // symbol box: x 0.04..0.96, y 0.27..0.73 (polished icon: dark bg, bolder symbol, clear at 16/32px)
+        let (sx, sy) = ((fx - 0.04) / 0.92, (fy - 0.27) / 0.46);
         if (0.0..=1.0).contains(&sx) && (0.0..=1.0).contains(&sy) {
-            if inside(G, sx, sy) { c = [0, 166, 103, 255]; }
-            if inside(R, sx, sy) { c = [218, 25, 70, 255]; }
+            if inside(G, sx, sy) { c = [18, 192, 127, 255]; }
+            if inside(R, sx, sy) { c = [232, 38, 79, 255]; }
         }
         let i = (y * n + x) * 4; rgba[i..i + 4].copy_from_slice(&c);
     } }
@@ -872,7 +872,7 @@ fn main() {
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
-                               "https://www.facebook.com", "https://github.com"]
+                               "https://www.facebook.com", "https://github.com", "https://buymeacoffee.com", "https://www.buymeacoffee.com"]
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => open = Some(arg.into()),
                     "search" if !arg.trim().is_empty() => open = Some(address(arg)),
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }

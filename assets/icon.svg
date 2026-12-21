@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- SF Surf app icon: Leonardo's chosen logo (green S + red F, white negative curve), clean vector recreation. -->
-  <rect x="32" y="32" width="960" height="960" rx="230" fill="#ffffff" stroke="#e3e8e5" stroke-width="10"/>
-  <g transform="translate(112 312) scale(0.8)"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#00a667"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#da1946"/></g>
+  <!-- SF Surf app icon: Leonardo's chosen logo (green S + red F), polished for small sizes: dark-green rounded square, larger bolder symbol, high contrast at 16/32px. -->
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e3b2a"/><stop offset="1" stop-color="#061f16"/></linearGradient></defs>
+  <rect x="16" y="16" width="992" height="992" rx="230" fill="url(#bg)" stroke="#ffffff" stroke-opacity=".18" stroke-width="3"/>
+  <g transform="translate(61 287) scale(0.902)"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#12c07f"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#e8264f"/></g>
 </svg>

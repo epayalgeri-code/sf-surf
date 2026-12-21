@@ -31,3 +31,13 @@ es:{updTemp:'⚠ SF Surf se ejecuta desde un archivo comprimido o carpeta tempor
 de:{updTemp:'⚠ SF Surf läuft aus einem Archiv oder temporären Ordner — Updates bleiben dort nicht erhalten. Entpacke es in einen normalen Ordner oder installiere es mit einem Klick richtig:',updInstallBtn:'Richtig installieren'},
 tr:{updTemp:'⚠ SF Surf bir arşivden veya geçici klasörden çalışıyor — güncelleme orada kalıcı olamaz. Normal bir klasöre çıkarın veya tek tıkla düzgün kurun:',updInstallBtn:'Düzgün kur'}};
 for(const l in I18N4)Object.assign(I18N[l],I18N4[l]);T=I18N[LANG];
+
+const I18N5={
+ar:{coffee:'☕ اشريلنا قهوة',coffeeNote:'SF Surf غير ربحي ومجاني للجميع. إذا عجبك وحبيت تعاون، قهوة صغيرة تعاون المشروع يكمل — اختيارية تماماً، بلا مزايا وبلا مقابل.',coffeeSoon:'رابط القهوة جاي قريباً ☕'},
+fr:{coffee:'☕ Offrez-nous un café',coffeeNote:'SF Surf est non lucratif et gratuit pour tous. Si vous l’aimez, un petit café aide le projet à continuer — entièrement optionnel, sans avantages ni contrepartie.',coffeeSoon:'Le lien café arrive bientôt ☕'},
+en:{coffee:'☕ Buy us a coffee',coffeeNote:'SF Surf is non-profit and free for everyone. If you like it, a small coffee helps the project continue — entirely optional, no perks, nothing in return.',coffeeSoon:'Coffee link coming soon ☕'},
+zh:{coffee:'☕ 请我们喝杯咖啡',coffeeNote:'SF Surf 是非营利的，对所有人免费。如果你喜欢它，一杯小咖啡能帮助项目继续 — 完全自愿，没有特权，也没有任何回报。',coffeeSoon:'咖啡链接即将推出 ☕'},
+es:{coffee:'☕ Invítanos a un café',coffeeNote:'SF Surf es sin fines de lucro y gratis para todos. Si te gusta, un café pequeño ayuda a que el proyecto siga — totalmente opcional, sin ventajas ni nada a cambio.',coffeeSoon:'Enlace de café muy pronto ☕'},
+de:{coffee:'☕ Kauf uns einen Kaffee',coffeeNote:'SF Surf ist gemeinnützig und für alle kostenlos. Wenn es dir gefällt, hilft ein kleiner Kaffee dem Projekt weiter — ganz freiwillig, keine Vorteile, nichts im Gegenzug.',coffeeSoon:'Kaffee-Link kommt bald ☕'},
+tr:{coffee:'☕ Bize bir kahve ısmarla',coffeeNote:'SF Surf kâr amacı gütmez ve herkes için ücretsizdir. Beğendiyseniz küçük bir kahve projenin sürmesine yardım eder — tamamen isteğe bağlı, ayrıcalık yok, karşılık yok.',coffeeSoon:'Kahve bağlantısı yakında ☕'}};
+for(const l in I18N5)Object.assign(I18N[l],I18N5[l]);T=I18N[LANG];
