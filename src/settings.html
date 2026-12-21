@@ -109,6 +109,9 @@ get ad(){return `<h2>${sfIcon('ban',24)} ${T.adH}</h2><p id="adnote"></p><p><b i
 <p><b id="adrules">0</b> <span id="adrulesT"></span> · <b id="adlearnblocked">0</b> <span id="adlearnblockedT"></span></p>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip" id="adreport"></button><button class="chip" id="adlearntoggle"></button><button class="chip" id="adreset"></button></div>
 <p id="adreportmsg"></p></div>
+<div class="card" style="margin-bottom:8px"><b><span data-icon="ytban" data-size="19"></span> <span id="adytT"></span></b> <span class="tag real" id="adytTag"></span>
+<p id="adytNote" style="line-height:1.7"></p>
+<button class="chip" id="adyt"></button></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="adtoggle"></button><button class="chip" id="adwhite"></button></div>`},
 get hist(){return `<h2>${sfIcon('clock',24)} ${T.histH}</h2><div style="display:flex;gap:6px;margin-bottom:8px"><input id="hq" style="flex:1;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="chip" id="hclear"></button></div><div id="hlist"></div>`},
 get dl(){return `<h2>${sfIcon('download',24)} ${T.dlH}</h2><p id="dlnote"></p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="dlfolder"></button><button class="chip" id="dlshow"></button><button class="chip" id="dlfile"></button></div>`},
@@ -164,6 +167,9 @@ document.getElementById('adlearnblockedT').textContent=T.adLearnBlocked;
 document.getElementById('adreport').innerHTML=sfIcon('target',15)+' '+T.adReport;
 document.getElementById('adreport').onclick=()=>{document.getElementById('adreportmsg').textContent=T.adReporting;send('adreport')};
 document.getElementById('adlearntoggle').onclick=()=>send('adlearntoggle');
+document.getElementById('adytT').textContent=T.adYt;
+document.getElementById('adytNote').textContent=T.adYtNote;
+document.getElementById('adyt').onclick=()=>send('adyt');
 document.getElementById('adreset').innerHTML=sfIcon('reset',15)+' '+T.adReset;
 document.getElementById('adreset').onclick=()=>{if(confirm(T.adResetQ))send('adreset')};
 send('adget')}
@@ -187,7 +193,7 @@ const w=document.getElementById('ckwhite');if(w)w.innerHTML=sfIcon(whiteCur?'che
 const n=document.getElementById('ckstripped');if(n)n.textContent=stripped||0;
 const l=document.getElementById('ckwhitelist');if(l)l.textContent=(whiteList&&whiteList.length)?whiteList.join(' · '):''}
 function ckCleared(ok){const m=document.getElementById('ckmsg');if(m)m.textContent=ok?T.ckCleared:T.ckClearFail}
-function setAd(on,count,white,learn,rules,learnBlocked){const b=document.getElementById('adtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);
+function setAd(on,count,white,learn,rules,learnBlocked,yt){const yb=document.getElementById('adyt');if(yb)yb.innerHTML=sfIcon(yt?'check':'x',15)+' '+(yt?T.adOn:T.adOff);const yt2=document.getElementById('adytTag');if(yt2){yt2.textContent=yt?T.adOn:T.adOff;yt2.className='tag '+(yt?'real':'sim')}const b=document.getElementById('adtoggle');if(b)b.innerHTML=sfIcon(on?'check':'x',15)+' '+(on?T.adOn:T.adOff);
 const c=document.getElementById('adcount');if(c)c.textContent=count;
 const w=document.getElementById('adwhite');if(w&&white)w.innerHTML=sfIcon('check',15)+' '+T.adWhite;
 const lt=document.getElementById('adlearntoggle');if(lt)lt.innerHTML=sfIcon(learn?'check':'x',15)+' '+(learn?T.adLearnOn:T.adLearnOff);

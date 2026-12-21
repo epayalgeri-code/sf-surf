@@ -90,15 +90,31 @@ fn address(s: &str) -> String {
     format!("https://www.google.com/search?q={q}")
 }
 // ---- Ad/tracker blocking (light, built-in list) ----
-const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleadservices.com","googletagmanager.com","google-analytics.com","adservice.google.","pagead2.googlesyndication.com","static.doubleclick.net","amazon-adsystem.com","ads.yahoo.com","advertising.com","adnxs.com","adsrvr.org","criteo.com","criteo.net","taboola.com","outbrain.com","pubmatic.com","rubiconproject.com","openx.net","smartadserver.com","adsafeprotected.com","moatads.com","scorecardresearch.com","quantserve.com","hotjar.com","mixpanel.com","segment.io","connect.facebook.net","ads.facebook.com","analytics.twitter.com","ads.linkedin.com","bat.bing.com","clarity.ms","mc.yandex.ru","ads.tiktok.com","analytics.tiktok.com","snap.licdn.com","fundingchoicesmessages.google.com","adtrafficquality.google","youtubei.googleapis.com/api/stats/ads"];
+const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleadservices.com","googletagmanager.com","google-analytics.com","adservice.google.","pagead2.googlesyndication.com","static.doubleclick.net","amazon-adsystem.com","ads.yahoo.com","advertising.com","adnxs.com","adsrvr.org","criteo.com","criteo.net","taboola.com","outbrain.com","pubmatic.com","rubiconproject.com","openx.net","smartadserver.com","adsafeprotected.com","moatads.com","scorecardresearch.com","quantserve.com","hotjar.com","mixpanel.com","segment.io","connect.facebook.net","ads.facebook.com","analytics.twitter.com","ads.linkedin.com","bat.bing.com","clarity.ms","mc.yandex.ru","ads.tiktok.com","analytics.tiktok.com","snap.licdn.com","fundingchoicesmessages.google.com","adtrafficquality.google","youtubei.googleapis.com/api/stats/ads","googleads.g.doubleclick.net","pubads.g.doubleclick.net","securepubads.g.doubleclick.net","tpc.googlesyndication.com","www.googleadservices.com","partner.googleadservices.com","imasdk.googleapis.com","s0.2mdn.net","video-ad-stats.googlesyndication.com"];
 #[derive(Clone)]
 struct Rule { score: f32, hits: u64, last: u64, reported: bool }
 struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String,
     learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64,
-    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64 }
+    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64, yt: bool }
 type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
 fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
 fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
+fn is_yt_host(h: &str) -> bool { h == "youtube.com" || h.ends_with(".youtube.com") || h == "youtube-nocookie.com" || h.ends_with(".youtube-nocookie.com") || h == "youtu.be" }
+// طلبات إعلانات يوتيوب المعروفة — تُحجب قبل التحميل. لا نمسّ videoplayback
+// العادي (الفيديو نفسه) ولا player API، غير مسارات الإعلان/التتبع الصريحة.
+fn is_yt_ad(url: &str) -> bool {
+    let h = host_of(url); let low = url.to_lowercase();
+    if is_yt_host(&h) || h == "youtubei.googleapis.com" || h == "s.youtube.com" {
+        for k in ["/api/stats/ads","/pagead/","/ptracking","/get_midroll_","ad_break","/youtubei/v1/log_event","/api/stats/atr","/generate_204"] {
+            if low.contains(k) { return true; } }
+    }
+    // مقاطع إعلان من googlevideo تحمل علامات صريحة (oad/adformat)؛
+    // الفيديو العادي بلا هذه العلامات يمرّ كما هو.
+    if h.ends_with(".googlevideo.com") && low.contains("/videoplayback")
+        && (low.contains("&oad=") || low.contains("?oad=") || low.contains("&adformat=") || low.contains("&ctier=sa")) {
+        return true; }
+    false
+}
 
 // ---- خوارزمية تعلّم محلية خفيفة (heuristic, بلا ML ثقيل وبلا سحابة) ----
 // نقاط اشتباه لكل طلب: طرف ثالث، كلمات إعلانية في النطاق/المسار، نوع العنصر.
@@ -157,8 +173,8 @@ fn save_learn(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
     let _ = std::fs::write(file, body);
 }
 fn ad_stats_js(st: &AdState) -> String {
-    format!("setAd({}, {}, {}, {}, {}, {})", st.on, st.count, st.white.contains(&st.page_host),
-        st.learn, st.rules.values().filter(|r| r.score >= LEARN_BLOCK).count(), st.learned_blocked)
+    format!("setAd({}, {}, {}, {}, {}, {}, {})", st.on, st.count, st.white.contains(&st.page_host),
+        st.learn, st.rules.values().filter(|r| r.score >= LEARN_BLOCK).count(), st.learned_blocked, st.yt)
 }
 const REPORT_SCRIPT: &str = r#"
 (function(){const hosts=new Set(),sizes=[[728,90],[300,250],[336,280],[160,600],[468,60],[320,50],[970,250],[300,600],[120,600],[234,60]];
@@ -176,12 +192,41 @@ window.ipc.postMessage('adlearn|'+JSON.stringify([...hosts].slice(0,50)))})();
 "#;
 const AD_SCRIPT: &str = r#"
 (function(){if(window.__sfAd)return;window.__sfAd=1;
-function active(){return window.__adOn!==false&&!(window.__adWhite||[]).includes(location.hostname)}
-const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,#player-ads,ytd-ad-slot-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[class*="ad-banner"],[class*="advertisement"]{display:none!important}';
+const YT=/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)||location.hostname=='youtu.be';
+function ytOn(){return window.__ytOn!==false}
+function active(){if(window.__adOn===false)return false;
+if((window.__adWhite||[]).includes(location.hostname))return false;
+if(YT&&!ytOn())return false;return true}
+// يوتيوب: نحذف خانات الإعلان من ردّ المشغّل قبل ما يقراها (adPlacements/
+// playerAds/adSlots) — خفيف، يوتيوب فقط، وكي يكون المفتاح مفعّل.
+if(YT){const prune=function(o,d){try{if(!o||typeof o!=='object'||d>6)return o;
+for(const k of['adPlacements','playerAds','adSlots','adBreakHeartbeatParams'])if(k in o)delete o[k];
+for(const k in o){const v=o[k];if(v&&typeof v==='object')prune(v,d+1)}}catch(e){}return o};
+const JP=JSON.parse;JSON.parse=function(t,r){const v=JP.call(this,t,r);
+try{if(active()&&typeof t==='string'&&t.length>200&&(t.indexOf('adPlacements')>-1||t.indexOf('playerAds')>-1))prune(v,0)}catch(e){}return v};
+for(const name of['ytInitialPlayerResponse','ytInitialData']){try{let val;
+Object.defineProperty(window,name,{configurable:true,get(){return val},
+set(v){try{if(active())prune(v,0)}catch(e){}val=v}})}catch(e){}}}
+const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.video-ads,#player-ads,#masthead-ad,ytd-ad-slot-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-promoted-video-renderer,ytd-compact-promoted-video-renderer,ytd-display-ad-renderer,ytd-search-pyv-renderer,ytd-masthead-ad-v3-renderer,ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[class*="ad-banner"],[class*="advertisement"]{display:none!important}';
+let saved=null;
+function ytTick(){const player=document.querySelector('#movie_player,.html5-video-player');
+const v=player?player.querySelector('video'):document.querySelector('video');
+document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button,button[class*="ytp-ad-skip"]').forEach(b=>{
+try{const r=b.getBoundingClientRect();if(r.width>0&&r.height>0)b.click()}catch(e){}});
+document.querySelectorAll('.ytp-ad-overlay-close-button,.ytp-ad-overlay-close-container button').forEach(b=>{try{b.click()}catch(e){}});
+// نافذة "مانع الإعلانات" تاع يوتيوب: نخفيها ونعاودو التشغيل
+document.querySelectorAll('ytd-enforcement-message-view-model').forEach(el=>{
+try{const d=el.closest('tp-yt-paper-dialog')||el;d.style.setProperty('display','none','important');
+const bd=document.querySelector('tp-yt-iron-overlay-backdrop');if(bd)bd.style.setProperty('display','none','important');
+if(v&&v.paused)v.play().catch(()=>{})}catch(e){}});
+const adShowing=player&&player.classList.contains('ad-showing');
+if(adShowing&&v){if(!saved)saved={muted:v.muted,rate:v.playbackRate};
+try{v.muted=true;if(v.playbackRate<8)v.playbackRate=8;
+if(isFinite(v.duration)&&v.duration>0&&v.currentTime<v.duration-0.3)v.currentTime=v.duration-0.2}catch(e){}}
+else if(saved&&v){try{v.muted=saved.muted;v.playbackRate=saved.rate||1}catch(e){}saved=null}}
 function tick(){if(!active())return;
 try{if(!document.getElementById('sf-ad-css')){const st=document.createElement('style');st.id='sf-ad-css';st.textContent=css;(document.head||document.documentElement).appendChild(st)}}catch(e){}
-try{document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern').forEach(b=>b.click());
-document.querySelectorAll('.ytp-ad-overlay-close-button').forEach(b=>b.click())}catch(e){}
+if(YT){try{ytTick()}catch(e){}return}
 try{const kw=/(^|[-_ ])(ad|ads|advert|advertisement|sponsor|sponsored|popunder)([-_ ]|$)/i;
 const sizes=[[728,90],[300,250],[336,280],[160,600],[468,60],[320,50],[970,250]];
 let n=0;document.querySelectorAll('iframe,ins').forEach(el=>{if(n++>120)return;
@@ -190,7 +235,7 @@ const third=host&&host!==location.hostname;
 const std=sizes.some(s=>Math.abs(r.width-s[0])<8&&Math.abs(r.height-s[1])<8);
 if(third&&std&&(kw.test(String(el.className||'')+' '+(el.id||''))||kw.test(el.src||'')))
 el.style.setProperty('display','none','important')})}catch(e){}}
-setInterval(tick,700);document.addEventListener('DOMContentLoaded',tick);tick()})();
+setInterval(tick,YT?300:700);document.addEventListener('DOMContentLoaded',tick);tick()})();
 "#;
 fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebResourceRequestedEventHandler, take_pwstr};
@@ -228,7 +273,8 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
             // en cas de contention on laisse passer la requête.
             let blocked = match ad.try_lock() { Ok(mut st) => {
                 if !st.on || st.white.contains(&st.page_host) { false }
-                else if is_ad(&uri) { st.count += 1; true }
+                else if is_yt_host(&st.page_host) && !st.yt { false } // مفتاح يوتيوب مطفي: اختيار المستخدم
+                else if is_ad(&uri) || (st.yt && is_yt_ad(&uri)) { st.count += 1; true }
                 else if ctx == 1 { false } // تنقّل رئيسي: لا حجب بالاشتباه
                 else {
                     let host = host_of(&uri);
@@ -324,10 +370,10 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
     // bloquait le thread UI pour toujours (0.1.4 : « يفتح بس يقعد معلق »).
-    let (ad_on, ad_white) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>()) };
+    let (ad_on, ad_white, yt_on) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>(), st.yt) };
     let panel = settings_panel(url).unwrap_or("");
     let is_settings = !panel.is_empty();
-    let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
+    let init = format!("window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { "" } else { AD_SCRIPT });
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
         .with_initialization_script(&init)
@@ -624,6 +670,8 @@ fn main() {
             if r.reported || r.score >= 1.0 { rules.insert(f[0].to_string(), r); }
         }
     }
+    let yt_file = dir.join("youtube.txt");
+    let yt_on_saved = std::fs::read_to_string(&yt_file).map(|v| v.trim() != "off").unwrap_or(true);
     let ck_file = dir.join("cookies.txt");
     let ck_saved = std::fs::read_to_string(&ck_file).unwrap_or_default();
     let mut ck_lines = ck_saved.lines();
@@ -634,7 +682,7 @@ fn main() {
         on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
         count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
-        ck_block, ck_clear_close, ck_white, ck_stripped: 0 }));
+        ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved }));
     let theme_file = dir.join("theme.txt");
     let mut dark = std::fs::read_to_string(&theme_file).map(|v| v.trim() == "dark").unwrap_or(false);
     let restore_file = dir.join("restore.txt");
@@ -950,6 +998,13 @@ fn main() {
                     "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
                         let js = { let on = ad.lock().unwrap().on; format!("window.__adOn={on}") };
                         for t in &tabs { let _ = t.view.evaluate_script(&js); }
+                        { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
+                    "adyt" => { { let mut st = ad.lock().unwrap(); st.yt = !st.yt; }
+                        { let yt = ad.lock().unwrap().yt;
+                          let _ = std::fs::create_dir_all(&dir);
+                          let _ = std::fs::write(&yt_file, if yt { "on" } else { "off" });
+                          let js = format!("window.__ytOn={yt}");
+                          for t in &tabs { let _ = t.view.evaluate_script(&js); } }
                         { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) }; panel_js(&tabs, &popup, &js); } }
                     "adwhite" => { let host = host_of(&current_url());
                         if !host.is_empty() { ad.lock().unwrap().white.insert(host); save_ad(&ad, &dir, &ad_file);
