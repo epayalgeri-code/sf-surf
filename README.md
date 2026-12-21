@@ -41,13 +41,32 @@ browsers, without ads, tracking, or selling user data — ever.
   بلا مفتاح يعمل المساعد المحلي فقط، والواجهة تقول ذلك بصراحة.
   مساعد ذكي بواجهة محادثة محترفة: يلخّص الصفحة الحالية من نصها الحقيقي،
   يترجم/يشرح النص المحدد، يفتح المواقع ويبحث بأوامر طبيعية عربي/فرنسي/إنجليزي.
-- Tiny footprint: the Windows .exe is about 630 KB. حجم صغير: حوالي 630KB.
-- Automatic updates via GitHub Releases: on startup SF Surf quietly checks
-  once for a newer release and shows a small dismissible «كاين تحديث جديد»
-  pill with a download button (no notice when up to date or offline); the
-  ⋮ menu also has «التحقق من التحديثات». Current version: 0.1.0.
-  تحديثات تلقائية عبر GitHub: عند الإقلاع يتحقق مرة واحدة بهدوء ويظهر
-  إشعار صغير قابل للإغلاق إذا كاين تحديث جديد، مع زر تحميل.
+- **Seven UI languages** in the ⋮ menu (🌐 اللغات): Arabic (RTL), French,
+  English, Simplified Chinese, Spanish, German and Turkish. The top bar,
+  homepage, ⋮ menu and panel headings/buttons switch live, no restart, and
+  the choice is saved on your device. Deeper panel text is still being
+  translated. **سبع لغات** في قائمة ⋮: العربية، الفرنسية، الإنجليزية،
+  الصينية المبسطة، الإسبانية، الألمانية، التركية — تبديل مباشر بلا إعادة
+  تشغيل، ويُحفظ الاختيار على جهازك.
+- **SF Surf icon**: green S + red F over a surf wave (white/green/red),
+  shown at the top of the browser and on the homepage, embedded in the
+  Windows .exe, sources in `assets/` (SVG/PNG/ICO). أيقونة SF Surf:
+  S خضراء وF حمراء فوق موجة، في الأعلى والصفحة الرئيسية وداخل الـexe.
+- Tiny footprint: the Windows .exe stays well under 1 MB. حجم صغير: أقل من 1MB.
+- **In-browser automatic updates** (never sends you to GitHub): on startup
+  SF Surf quietly checks once; if a newer release exists it asks simply
+  «كاين تحديث جديد vX — تدير التحديث؟» with **موافق / لاحقاً** (localized
+  in all seven languages). On approve it downloads `SF-Surf-Windows.zip`
+  in the background with progress, verifies its size, extracts the exe/DLL,
+  replaces the current files safely (old renamed, rollback on failure) and
+  restarts into the new version. On decline it dismisses and checks again
+  next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
+  Current version: 0.1.2. Note: updating *to* 0.1.2 from an older build
+  still uses the old flow; in-browser updates apply from 0.1.2 onward, and
+  the Windows behaviour is to be confirmed on a real PC.
+  **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —
+  تدير التحديث؟» موافق/لاحقاً، يحمّل في الخلفية مع التقدم، يتحقق من
+  الحجم، يستبدل بأمان مع رجوع عند الفشل، ويعاود التشغيل بالنسخة الجديدة.
 
 ### Honest status / بصدق
 

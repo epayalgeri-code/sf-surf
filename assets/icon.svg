@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- SF Surf icon: SF letters (green S, red F) over a surf wave, white/green/red. -->
+  <rect x="24" y="24" width="976" height="976" rx="220" fill="#ffffff" stroke="#087a48" stroke-width="14"/>
+  <text x="150" y="640" font-family="Arial, Helvetica, sans-serif" font-size="560" font-weight="700" fill="#087a48">S</text>
+  <text x="520" y="640" font-family="Arial, Helvetica, sans-serif" font-size="560" font-weight="700" fill="#d2203a">F</text>
+  <path d="M120 790 Q 315 700 512 790 T 904 790" fill="none" stroke="#087a48" stroke-width="44" stroke-linecap="round"/>
+  <path d="M120 862 Q 315 782 512 862 T 904 862" fill="none" stroke="#d2203a" stroke-width="40" stroke-linecap="round"/>
+</svg>

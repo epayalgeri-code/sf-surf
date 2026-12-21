@@ -7,9 +7,9 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(String), Title(u32, String), Load(u32, bool), Page(String) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool }
 
-const HOME: &str = r#"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
+const HOME: &str = r##"<!doctype html><meta charset=utf-8><title>الصفحة الرئيسية — SF Surf</title><style>
 body{margin:0;font-family:"Segoe UI",Tahoma,sans-serif;direction:rtl;text-align:center;color:#10231a;background:linear-gradient(160deg,#fff 55%,#e4f5ec);min-height:100vh}
-h1{font-size:64px;margin:12vh 0 4px}h1 i{color:#d2203a;font-style:normal}
+h1{font-size:64px;margin:10px 0 4px}h1 i{color:#d2203a;font-style:normal}
 .tag{font-size:19px;color:#087a48;font-weight:600}.sub{color:#456}
 form{margin:26px auto;max-width:560px;display:flex;gap:8px;padding:0 16px}
 input{flex:1;font:inherit;padding:13px 18px;border-radius:999px;border:2px solid #cfe6d8}
@@ -18,10 +18,10 @@ button.go{background:#087a48;color:#fff;border:0;border-radius:999px;padding:13p
 .tile{width:128px;padding:20px 6px;background:#fff;border:1px solid #d8e5dd;border-radius:18px;cursor:pointer;font:inherit;box-shadow:0 4px 16px #087a4814}
 .tile:hover{border-color:#087a48;transform:translateY(-3px)}.tile b{display:block;font-size:30px;margin-bottom:6px}
 .tile span{font-weight:600}.foot{margin-top:44px;color:#678;font-size:14px}.foot b{color:#d2203a}
-</style><h1>SF <i>Surf</i></h1>
-<div class="tag">متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤</div>
-<p class="sub">في خدمة الناس — لا إعلانات، لا تتبع، لا بيع بيانات.</p>
-<form onsubmit="event.preventDefault();ipc.postMessage('search|'+q.value)"><input id=q placeholder="ابحث أو اكتب عنواناً…" autofocus><button class=go>ابحث</button></form>
+</style><svg width="110" height="110" viewBox="0 0 1024 1024" aria-label="SF Surf" style="margin-top:9vh"><rect x="24" y="24" width="976" height="976" rx="220" fill="#fff" stroke="#087a48" stroke-width="18"/><text x="140" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#087a48">S</text><text x="530" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#d2203a">F</text><path d="M120 800 Q315 710 512 800 T904 800" fill="none" stroke="#087a48" stroke-width="52" stroke-linecap="round"/><path d="M120 880 Q315 800 512 880 T904 880" fill="none" stroke="#d2203a" stroke-width="46" stroke-linecap="round"/></svg><h1>SF <i>Surf</i></h1>
+<div class="tag" id="tagline">متصفح خفيف ⚖ آمن 🛡 غير ربحي ❤</div>
+<p class="sub" id="sub">في خدمة الناس — لا إعلانات، لا تتبع، لا بيع بيانات.</p>
+<form onsubmit="event.preventDefault();ipc.postMessage('search|'+q.value)"><input id=q placeholder="ابحث أو اكتب عنواناً…" autofocus><button class=go id="go">ابحث</button></form>
 <div class="grid">
 <button class=tile onclick="ipc.postMessage('open|https://www.google.com')"><b>🔎</b><span>Google</span></button>
 <button class=tile onclick="ipc.postMessage('open|https://www.youtube.com')"><b>▶️</b><span>YouTube</span></button>
@@ -29,8 +29,42 @@ button.go{background:#087a48;color:#fff;border:0;border-radius:999px;padding:13p
 <button class=tile onclick="ipc.postMessage('open|https://ar.wikipedia.org')"><b>📚</b><span>Wikipedia</span></button>
 <button class=tile onclick="ipc.postMessage('open|https://ornbuzz.com')"><b>📣</b><span>ORNBUZZ</span></button>
 </div>
-<p class="foot">كل موقع يفتح داخل <b>SF Surf</b> نفسه، في تبويب حقيقي — بلا إطارات وبلا نوافذ خارجية.</p>"#;
+<p class="foot" id="foot">كل موقع يفتح داخل <b>SF Surf</b> نفسه، في تبويب حقيقي — بلا إطارات وبلا نوافذ خارجية.</p>
+<script>/*__I18N__*/
+function applyLang(){document.title=T.homeTitle+' — SF Surf';
+document.getElementById('tagline').textContent=T.tagline;document.getElementById('sub').textContent=T.sub;
+document.getElementById('q').placeholder=T.searchPh;document.getElementById('go').textContent=T.search;
+document.getElementById('foot').textContent=T.foot}
+function setLang(l){setLangBase(l);applyLang()}
+if(window.__lang)setLangBase(window.__lang);applyLang();
+</script>"##;
 
+const I18N: &str = include_str!("i18n.js");
+fn html(s: &str) -> String { s.replace("/*__I18N__*/", I18N) }
+// Icône fenêtre dessinée en code (aucune dépendance, ~0 poids) : carré blanc
+// arrondi, S vert + F rouge stylisés en barres, vague surf verte/rouge.
+fn window_icon() -> Option<tao::window::Icon> {
+    let n = 64usize; let mut rgba = vec![0u8; n * n * 4];
+    let mut px = |x: usize, y: usize, c: [u8; 4]| { let i = (y * n + x) * 4; rgba[i..i + 4].copy_from_slice(&c); };
+    for y in 0..n { for x in 0..n {
+        let (fx, fy) = (x as f32 / n as f32, y as f32 / n as f32);
+        let corner = ((fx - 0.5).abs() - 0.28).max(0.0).hypot((fy - 0.5).abs() - 0.28);
+        if corner > 0.22 { continue; }
+        let mut c = [255, 255, 255, 255];
+        if corner > 0.19 { c = [8, 122, 72, 255]; }
+        // S vert (deux arcs) à gauche, F rouge à droite
+        let s_wave = (fy - 0.42 - 0.16 * ((fx - 0.30) * 9.0).sin()).abs() < 0.055 && fx > 0.14 && fx < 0.46 && fy > 0.18 && fy < 0.66;
+        let f_bar = fx > 0.56 && fx < 0.65 && fy > 0.20 && fy < 0.64;
+        let f_top = fx >= 0.56 && fx < 0.84 && fy > 0.20 && fy < 0.29;
+        let f_mid = fx >= 0.56 && fx < 0.78 && fy > 0.38 && fy < 0.46;
+        let wave_g = (fy - 0.76 - 0.035 * ((fx - 0.12) * 8.0).sin()).abs() < 0.028 && fx > 0.12 && fx < 0.88;
+        let wave_r = (fy - 0.85 - 0.03 * ((fx - 0.12) * 8.0 + 1.6).sin()).abs() < 0.025 && fx > 0.12 && fx < 0.88;
+        if s_wave || wave_g { c = [8, 122, 72, 255]; }
+        if f_bar || f_top || f_mid || wave_r { c = [210, 32, 58, 255]; }
+        px(x, y, c);
+    } }
+    tao::window::Icon::from_rgba(rgba, n as u32, n as u32).ok()
+}
 const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='l'?'focus':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
@@ -45,11 +79,11 @@ fn address(s: &str) -> String {
     let q: String = s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     format!("https://www.google.com/search?q={q}")
 }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str) -> Option<Tab> {
     let (a, b, c, d) = (p.clone(), p.clone(), p.clone(), p.clone());
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
-        .with_initialization_script(KEYS)
+        .with_initialization_script(&format!("window.__lang='{lang}';{KEYS}"))
         // Les sites ne peuvent envoyer que ces quatre commandes.
         .with_ipc_handler(move |r| {
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
@@ -62,20 +96,69 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         .with_document_title_changed_handler(move |t| { let _ = b.send_event(Ev::Title(id, t)); })
         .with_on_page_load_handler(move |e, _| { let _ = c.send_event(Ev::Load(id, matches!(e, PageLoadEvent::Started))); })
         .with_new_window_req_handler(move |u, _| { let _ = d.send_event(Ev::Open(u)); NewWindowResponse::Deny });
-    let builder = if url.is_empty() { builder.with_html(HOME) } else { builder.with_url(url) };
+    let builder = if url.is_empty() { builder.with_html(html(HOME)) } else { builder.with_url(url) };
     Some(Tab { id, view: builder.build_as_child(w).ok()?, title: if url.is_empty() { "الصفحة الرئيسية".into() } else { "تبويب جديد".into() }, loading: false })
 }
 
+fn b64decode(s: &str) -> Vec<u8> {
+    let val = |c: u8| -> Option<u32> { match c {
+        b'A'..=b'Z' => Some((c - b'A') as u32), b'a'..=b'z' => Some((c - b'a' + 26) as u32),
+        b'0'..=b'9' => Some((c - b'0' + 52) as u32), b'+' => Some(62), b'/' => Some(63), _ => None } };
+    let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
+    for &c in s.as_bytes() { if c == b'=' { break; }
+        if let Some(v) = val(c) { acc = (acc << 6) | v; bits += 6;
+            if bits >= 8 { bits -= 8; out.push((acc >> bits) as u8); } } }
+    out
+}
+// Remplacement sûr : renommer l'ancien, poser le nouveau, rollback si échec.
+fn apply_update(files: &[(String, std::path::PathBuf, u64)]) -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let Some(dir) = exe.parent().map(|d| d.to_path_buf()) else { return false };
+    // Vérifier tailles + en-tête MZ avant de toucher quoi que ce soit.
+    for (name, tmp, size) in files {
+        let Ok(meta) = std::fs::metadata(tmp) else { return false };
+        if meta.len() != *size || *size < 10_000 || *size > 30_000_000 { return false; }
+        let head = std::fs::read(tmp).unwrap_or_default();
+        if head.len() < 2 || &head[..2] != b"MZ" { return false; }
+        let _ = name;
+    }
+    let mut done: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![]; // (cible, ancien)
+    for (name, tmp, _) in files {
+        let target = if name == "SF-Surf.exe" { exe.clone() } else { dir.join(name) };
+        let old = target.with_extension(format!("{}.old", target.extension().and_then(|e| e.to_str()).unwrap_or("bin")));
+        let _ = std::fs::remove_file(&old);
+        if target.exists() && std::fs::rename(&target, &old).is_err() {
+            for (t, o) in done.iter().rev() { let _ = std::fs::remove_file(t); let _ = std::fs::rename(o, t); }
+            return false;
+        }
+        if std::fs::copy(tmp, &target).is_err() {
+            let _ = std::fs::remove_file(&target); let _ = std::fs::rename(&old, &target);
+            for (t, o) in done.iter().rev() { let _ = std::fs::remove_file(t); let _ = std::fs::rename(o, t); }
+            return false;
+        }
+        done.push((target, old));
+    }
+    true
+}
 fn main() {
     let el = EventLoopBuilder::<Ev>::with_user_event().build();
     let p = el.create_proxy();
-    let w = WindowBuilder::new().with_title("SF Surf").with_inner_size(LogicalSize::new(1200.0, 780.0)).build(&el).expect("fenêtre");
+    let w = WindowBuilder::new().with_title("SF Surf").with_window_icon(window_icon()).with_inner_size(LogicalSize::new(1200.0, 780.0)).build(&el).expect("fenêtre");
     let dir = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("SFSurf");
-    let mut ctx = WebContext::new(Some(dir));
+    let lang_file = dir.join("lang.txt");
+    let mut lang = std::fs::read_to_string(&lang_file).unwrap_or_default().trim().to_string();
+    if !["ar", "fr", "en", "zh", "es", "de", "tr"].contains(&lang.as_str()) { lang = "ar".into(); }
+    let mut ctx = WebContext::new(Some(dir.clone()));
     let a = p.clone();
-    let ui = WebViewBuilder::new_with_web_context(&mut ctx).with_bounds(rect(&w, 0.0, 0.0)).with_html(include_str!("ui.html"))
+    let ui = WebViewBuilder::new_with_web_context(&mut ctx).with_bounds(rect(&w, 0.0, 0.0)).with_html(html(include_str!("ui.html")))
         .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); })
         .build_as_child(&w).expect("Le runtime WebView2 est requis");
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::remove_file(exe.with_extension("exe.old"));
+        if let Some(d) = exe.parent() { let _ = std::fs::remove_file(d.join("WebView2Loader.dll.old")); }
+    }
+    let mut upd_files: Vec<(String, std::path::PathBuf, u64)> = vec![];
+    let mut upd_cur: Option<std::path::PathBuf> = None;
     let (mut tabs, mut active, mut next, mut closed): (Vec<Tab>, u32, u32, Vec<String>) = (vec![], 0, 1, vec![]);
     let mut popup: Option<(Window, WebView)> = None; let mut pop_open = false; let mut pop_hidden = std::time::Instant::now() - std::time::Duration::from_secs(1);
     // Anti-course de focus : l'ouverture du popup (fenêtre + WebView2 enfant)
@@ -136,12 +219,55 @@ fn main() {
                 let cur = tabs.iter().position(|t| t.id == active);
                 let current_url = || cur.and_then(|i| tabs[i].view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
                 match cmd {
-                    "ready" => { let _ = ui.evaluate_script(&format!("setVersion('{VERSION}')")); if tabs.is_empty() { open = Some(String::new()) } }
+                    "ready" => { let _ = ui.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}')")); if tabs.is_empty() { open = Some(String::new()) } }
                     // زر تحميل التحديث: روابط releases الرسمية فقط.
                     "updates" if arg.starts_with("https://github.com/epayalgeri-code/sf-surf/releases") => open = Some(arg.into()),
                     // صفحات مفاتيح المزودين الرسمية فقط (معالج اختيار المساعد).
                     "ext" if ["https://console.anthropic.com/", "https://aistudio.google.com/", "https://platform.openai.com/"]
                         .iter().any(|h| arg.starts_with(h)) => open = Some(arg.into()),
+                    "lang" if ["ar", "fr", "en", "zh", "es", "de", "tr"].contains(&arg) => {
+                        lang = arg.into();
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&lang_file, &lang);
+                        let js = format!("typeof setLang=='function'&&setLang('{lang}')");
+                        let _ = ui.evaluate_script(&js);
+                        if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&js); }
+                        if let Some(i) = cur { let _ = tabs[i].view.evaluate_script(&js); }
+                    }
+                    "updstart" => { let _ = ui.evaluate_script("checkUpdate(true)"); }
+                    "updfile" => {
+                        let mut it = arg.split('|');
+                        let name = it.next().unwrap_or("").to_string();
+                        let size: u64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                        if ["SF-Surf.exe", "WebView2Loader.dll"].contains(&name.as_str()) && size > 10_000 && size < 30_000_000 {
+                            let tmpdir = dir.join("update");
+                            let _ = std::fs::create_dir_all(&tmpdir);
+                            let tmp = tmpdir.join(&name);
+                            let _ = std::fs::write(&tmp, b"");
+                            upd_files.retain(|(n, _, _)| n != &name);
+                            upd_files.push((name, tmp.clone(), size));
+                            upd_cur = Some(tmp);
+                        } else { upd_cur = None; }
+                    }
+                    "updchunk" => {
+                        if let Some(tmp) = &upd_cur {
+                            use std::io::Write;
+                            if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(tmp) {
+                                let _ = f.write_all(&b64decode(arg));
+                            }
+                        }
+                    }
+                    "updapply" => {
+                        upd_cur = None;
+                        if upd_files.iter().any(|(n, _, _)| n == "SF-Surf.exe") && apply_update(&upd_files) {
+                            if let Ok(exe) = std::env::current_exe() {
+                                let _ = std::process::Command::new(&exe).spawn();
+                            }
+                            *flow = ControlFlow::Exit; return;
+                        }
+                        upd_files.clear();
+                        let _ = ui.evaluate_script("updBusy=false;updTx().textContent=T.updFail;updEl().style.display='flex'");
+                    }
                     "new" => open = Some(String::new()),
                     "dup" => open = Some(current_url()),
                     "reopen" => open = closed.pop(),
@@ -159,11 +285,11 @@ fn main() {
                             if popup.is_none() {
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
                                     .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
-                                    .with_inner_size(LogicalSize::new(320.0, 502.0)).build(target).ok();
+                                    .with_inner_size(LogicalSize::new(320.0, 566.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
                                     if let Ok(pv) = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
-                                        .with_html(include_str!("popup.html"))
+                                        .with_html(html(include_str!("popup.html")))
                                         .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); })
                                         .build(&pw) { popup = Some((pw, pv)); }
                                 }
@@ -175,10 +301,10 @@ fn main() {
                                     let y = pos.y + ((gy + 2.0) * scale) as i32;
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
-                                pw.set_inner_size(LogicalSize::new(320.0, 502.0));
+                                pw.set_inner_size(LogicalSize::new(320.0, 566.0));
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
-                                let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setTabs({});showMenu()", tabs.len()));
+                                let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
                                 pop_open = true; pop_focused = false; pop_opened = std::time::Instant::now(); last_menu = std::time::Instant::now();
                                 let _ = ui.evaluate_script("setDots(true)");
                             }
@@ -236,7 +362,7 @@ fn main() {
             }
             _ => return,
         }
-        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0) { tabs.push(t); active = next; next += 1; } }
+        if let Some(u) = open { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang) { tabs.push(t); active = next; next += 1; } }
         for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active); }
         let url = tabs.iter().find(|t| t.id == active).and_then(|t| t.view.url().ok()).filter(|u| u.starts_with("http")).unwrap_or_default();
         let state = json!({"active": active, "url": url, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading})).collect::<Vec<_>>()});

@@ -46,27 +46,30 @@ ul{margin:6px 0;padding-inline-start:18px;line-height:1.9}
 </style>
 <div id="card">
 <div id="menu">
-<div class="ttl">قائمة <i>SF Surf</i> — خفيف · آمن · غير ربحي</div>
-<button class="pb" id="pip"><span class="ic">🗔</span><span class="tx"><b>فيديو عائم PiP</b><small>الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
+<div class="ttl" style="display:flex;align-items:center;gap:8px"><svg width="30" height="30" viewBox="0 0 1024 1024" aria-label="SF Surf"><rect x="24" y="24" width="976" height="976" rx="220" fill="#fff" stroke="#087a48" stroke-width="30"/><text x="140" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#087a48">S</text><text x="530" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#d2203a">F</text><path d="M120 800 Q315 710 512 800 T904 800" fill="none" stroke="#087a48" stroke-width="60" stroke-linecap="round"/><path d="M120 880 Q315 800 512 880 T904 880" fill="none" stroke="#d2203a" stroke-width="54" stroke-linecap="round"/></svg><span data-k="menuTitle">قائمة SF Surf — خفيف · آمن · غير ربحي</span></div>
+<button class="pb" id="pip"><span class="ic">🗔</span><span class="tx"><b data-k="pip">فيديو عائم PiP</b><small data-k="pipD">الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<button class="pb alt" data-p="sec"><span class="ic">🛡</span><span class="tx"><b>الأمان</b><small>الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
+<button class="pb alt" data-p="sec"><span class="ic">🛡</span><span class="tx"><b data-k="sec">الأمان</b><small data-k="secD">الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<button class="pb" data-p="lite"><span class="ic">⚖</span><span class="tx"><b>مختبر الخفة</b><small>الوحدات وميزانية الذاكرة</small></span><span class="ar">‹</span></button>
+<button class="pb" data-p="lite"><span class="ic">⚖</span><span class="tx"><b data-k="lite">مختبر الخفة</b><small data-k="liteD">الوحدات وميزانية الذاكرة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<button class="pb alt" data-p="bot"><span class="ic">🤖</span><span class="tx"><b>المساعد</b><small>اسأل أو قل «افتح يوتيوب»</small></span><span class="ar">‹</span></button>
+<button class="pb alt" data-p="bot"><span class="ic">🤖</span><span class="tx"><b data-k="bot">المساعد</b><small data-k="botD">اسأل أو قل «افتح يوتيوب»</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<button class="pb" data-p="open"><span class="ic">ℹ</span><span class="tx"><b>الشفافية</b><small>غير ربحي، ضد الاستغلال</small></span><span class="ar">‹</span></button>
+<button class="pb" data-p="open"><span class="ic">ℹ</span><span class="tx"><b data-k="open">الشفافية</b><small data-k="openD">غير ربحي، ضد الاستغلال</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<button class="pb alt" data-p="upd"><span class="ic">⬆</span><span class="tx"><b>التحقق من التحديثات</b><small>آخر نسخة من GitHub تلقائياً</small></span><span class="ar">‹</span></button>
+<button class="pb alt" data-p="upd"><span class="ic">⬆</span><span class="tx"><b data-k="upd">التحقق من التحديثات</b><small data-k="updD">آخر نسخة من GitHub تلقائياً</small></span><span class="ar">‹</span></button>
+<div class="sep"></div>
+<button class="pb" data-p="lang"><span class="ic">🌐</span><span class="tx"><b data-k="lang">اللغات</b><small data-k="langD">العربية · Français · English · 中文…</small></span><span class="ar">‹</span></button>
 </div>
 <div id="panel"><div class="hd"><button id="back">› رجوع</button><button id="x">✕ إغلاق</button></div><div id="pc"></div></div>
 </div>
 <script>
+/*__I18N__*/
 const send=m=>window.ipc.postMessage(m),card=document.getElementById('card'),menu=document.getElementById('menu'),panel=document.getElementById('panel'),pc=document.getElementById('pc');
 let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
-function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|502');
+function showMenu(){panel.style.display='none';menu.style.display='block';send('popsize|320|566');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')))}
 const P={
 sec:`<h2>🛡 مركز <i>الأمان</i></h2><div class="grid">
@@ -97,33 +100,40 @@ bot:`<h2>🤖 مساعد <i>SF Surf</i> <span class="tag sim" id="botmode">مح�
 <button class="chip" id="apiDel">حذف المفتاح</button></div>
 <small id="apiMsg"></small></details>`,
 upd:`<h2>⬆ <i>التحديثات</i></h2><div class="grid">
-<div class="card"><b>النسخة الحالية</b> <span class="tag real">حقيقي</span><p>SF Surf <b id="curv">0.1.0</b></p>
-<p id="updmsg">راني نتحقق من آخر إصدار في GitHub…</p>
-<button class="big" id="upddl" style="display:none">تحميل التحديث</button>
-<p><button class="hd" id="updpage" style="border:1px solid #d8e5dd;background:#fff;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600">صفحة الإصدارات</button></p>
-<p>كل تحديث نرفعوه للريبو يظهر هنا وعند الناس تلقائياً، وعند إقلاع المتصفح يوصلك إشعار إذا كاين جديد.</p></div></div>`,
+<div class="card"><b data-k="upd">التحقق من التحديثات</b> <span class="tag real">حقيقي</span><p>SF Surf <b id="curv">0.1.0</b></p>
+<p id="updmsg"></p>
+<button class="big" id="updgo"></button>
+<p id="updnote"></p></div></div>`,
+lang:`<h2>🌐 اللغات</h2><p id="langNote"></p><div class="chips" id="langRow"></div>`,
 open:`<h2>ℹ الشفافية — مشروع <i>غير ربحي</i></h2><div class="grid">
 <div class="card"><b>وعدنا</b><ul><li>لا إعلانات، لا تتبع، لا بيع بيانات — أبداً</li><li>خفيف وآمن وفي خدمة الناس</li><li>الأمان والوظائف الأساسية مجانية دائماً</li></ul></div>
 <div class="card"><b>شروط ضد الاستغلال</b><ul><li>ممنوع بيع SF Surf أو حزمه مع برامج خبيثة/إعلانية</li><li>ممنوع استعماله للتجسس أو التصيد أو سرقة الجلسات</li><li>الاسم والشعار محميان؛ النسخ المعدلة تغيّر الاسم وتبقي الالتزامات</li></ul></div></div>`};
 const MODS=[['حاجب إعلانات',35,1],['مساعد ذكي',60,0],['خزنة الجلسات',12,1],['وضع التركيز',8,0],['ترجمة فورية',45,0],['استوديو المبدع',80,0]];
-function show(p){menu.style.display='none';pc.innerHTML=P[p];panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
+function show(p){menu.style.display='none';pc.innerHTML=P[p];
+const hk={sec:'secH',lite:'liteH',bot:'botH',open:'openH',upd:'updH',lang:'langH'}[p];
+const h2=pc.querySelector('h2');if(h2&&hk&&p!='bot')h2.textContent=T[hk];panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
 if(p=='lite'){document.getElementById('lc').textContent=tabCount;const m=document.getElementById('mods');
 MODS.forEach((v,i)=>{const d=document.createElement('label');d.className='mod';d.innerHTML=`<input type="checkbox" ${v[2]?'checked':''} data-i="${i}"><span>${v[0]}</span><b>${v[1]} MB</b>`;m.append(d)});
 const tot=()=>{let s=0;m.querySelectorAll('input:checked').forEach(c=>s+=MODS[c.dataset.i][1]);document.getElementById('tot').textContent=s};
 m.onchange=tot;tot()}
 if(p=='upd'){document.getElementById('curv').textContent=VERSION;
-const msg=document.getElementById('updmsg'),dl=document.getElementById('upddl');
-document.getElementById('updpage').onclick=()=>{send('updates|https://github.com/epayalgeri-code/sf-surf/releases');send('popclose')};
-(async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),6000);
-const r=await fetch('https://api.github.com/repos/epayalgeri-code/sf-surf/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});
-if(r.status==404){msg.textContent='ما كاش إصدارات منشورة بعد — راك على أحدث نسخة تطوير.';return}
-if(!r.ok)throw 0;const j=await r.json();const cmp=(a,b)=>{const x=a.replace(/^v/,'').split('.').map(Number),y=b.replace(/^v/,'').split('.').map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0};
-if(j.tag_name&&cmp(j.tag_name,VERSION)>0){msg.textContent='⬆ كاين تحديث جديد: '+j.tag_name+' — حمّلو من GitHub.';
-dl.style.display='inline-block';dl.onclick=()=>{send('updates|'+(j.html_url||'https://github.com/epayalgeri-code/sf-surf/releases/latest'));send('popclose')}}
-else msg.textContent='✔ راك على أحدث نسخة ('+(j.tag_name||VERSION)+').';
-}catch(e){msg.textContent='ما قدرتش نتحقق دروك (لا إنترنت؟). جرّب لاحقاً من صفحة الإصدارات.'}})()}
+const msg=document.getElementById('updmsg'),go=document.getElementById('updgo');
+go.textContent=T.upd;msg.textContent=T.updD;
+document.getElementById('updnote').textContent=T.updAsk.replace('{v}','vX.Y.Z');
+go.onclick=()=>{send('updstart');send('popclose')}}
+if(p=='lang'){document.getElementById('langNote').textContent=T.langNote;
+const row=document.getElementById('langRow');
+LANGS.forEach(([code,name])=>{const b=document.createElement('button');b.className='chip';b.textContent=name;
+if(code==LANG){b.style.background='#087a48';b.style.color='#fff'}
+b.onclick=()=>{setLang(code);send('lang|'+code);show('lang')};row.append(b)})}
 if(p=='bot'){initBot()}}
+function applyLang(){document.querySelectorAll('[data-k]').forEach(e=>{if(T[e.dataset.k])e.textContent=T[e.dataset.k]});
+document.getElementById('back').textContent=T.backBtn;document.getElementById('x').textContent=T.close;
+document.querySelectorAll('.pb').forEach(b=>b.style.textAlign=LANG=='ar'?'right':'left');
+document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›')}
+function setLang(l){setLangBase(l);applyLang()}
+applyLang();
 document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
 document.getElementById('pip').onclick=()=>{send('pip');send('popclose')};
 document.getElementById('back').onclick=showMenu;

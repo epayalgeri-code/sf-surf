@@ -26,17 +26,18 @@ h1{font-size:17px;margin:0 2px;white-space:nowrap}h1 i{color:#d2203a;font-style:
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div id="top">
-<div id="tabsrow"><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span id="updTx">⬆ كاين تحديث جديد</span><button id="updDl">تحميل</button><button id="updLater" title="لاحقاً">✕</button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
+<div id="tabsrow"><svg width="30" height="30" viewBox="0 0 1024 1024" aria-label="SF Surf"><rect x="24" y="24" width="976" height="976" rx="220" fill="#fff" stroke="#087a48" stroke-width="30"/><text x="140" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#087a48">S</text><text x="530" y="660" font-family="Arial" font-size="580" font-weight="700" fill="#d2203a">F</text><path d="M120 800 Q315 710 512 800 T904 800" fill="none" stroke="#087a48" stroke-width="60" stroke-linecap="round"/><path d="M120 880 Q315 800 512 880 T904 880" fill="none" stroke="#d2203a" stroke-width="54" stroke-linecap="round"/></svg><h1>SF <i>Surf</i></h1><span id="cnt" title="عدد التبويبات">0 تبويب</span><span id="upd"><span id="updTx">⬆ كاين تحديث جديد</span><button id="updDl">موافق</button><button id="updLater">لاحقاً</button></span><div id="tabs"></div><button id="new" title="تبويب جديد (Ctrl+T)">+</button></div>
 <div id="bar"><button id="back" title="رجوع">›</button><button id="fwd" title="تقدم">‹</button><button id="reload" title="تحديث">⟳</button><button id="stop" title="إيقاف">✕</button><input id="url" placeholder="العنوان أو البحث…"><button id="pipb" title="فيديو عائم PiP">🗔</button><button id="dots" title="القائمة">⋮</button></div>
 </div>
 <div id="load"></div>
 <script>
+/*__I18N__*/
 const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=document.getElementById('dots');
 let tabCount=0;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
 onkeydown=e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}};
-function render(s){tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' تبويب';
+function render(s){tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
 for(const t of s.tabs){const d=document.createElement('div');d.className='t'+(t.id==s.active?' on':'');
@@ -50,19 +51,79 @@ dots.onclick=()=>{const r=dots.getBoundingClientRect();send('menu|'+Math.round(r
 document.getElementById('pipb').onclick=()=>send('pip');
 function setDots(on){dots.classList.toggle('on',!!on)}
 addEventListener('keydown',e=>{if(e.key=='Escape')send('popclose')});
+let updTag='',updBusy=false;
+function applyLang(){const q=id=>document.getElementById(id);
+q('cnt').textContent=tabCount+' '+T.tab;q('cnt').title=T.tab;
+q('new').title=T.newTab;q('back').title=T.back;q('fwd').title=T.fwd;q('reload').title=T.reload;q('stop').title=T.stop;
+u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;
+if(!updBusy)q('updTx').textContent=updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=T.ok;q('updLater').textContent=T.later;
+const rtl=LANG=='ar';q('back').textContent=rtl?'›':'‹';q('fwd').textContent=rtl?'‹':'›'}
+function setLang(l){setLangBase(l);applyLang()}
+applyLang();
 send('ready');
 // فحص تحديث خفيف مرة واحدة عند الإقلاع، بلا تأخير ولا إزعاج:
 // لا إشعار إذا لا جديد أو لا إنترنت أو لا releases بعد.
-let VERSION='0.1.0',updUrl='https://github.com/epayalgeri-code/sf-surf/releases/latest';
+let VERSION='0.1.0',updAsset=null;
 function setVersion(v){VERSION=v}
 const cmpV=(a,b)=>{const x=a.replace(/^v/,'').split('.').map(Number),y=b.replace(/^v/,'').split('.').map(Number);
 for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0)}return 0};
-setTimeout(async()=>{try{const c=new AbortController();setTimeout(()=>c.abort(),6000);
+const updEl=()=>document.getElementById('upd'),updTx=()=>document.getElementById('updTx');
+async function checkUpdate(manual){try{const c=new AbortController();setTimeout(()=>c.abort(),8000);
 const r=await fetch('https://api.github.com/repos/epayalgeri-code/sf-surf/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});
-if(!r.ok)return;const j=await r.json();
-if(j.tag_name&&cmpV(j.tag_name,VERSION)>0){updUrl=j.html_url||updUrl;
-document.getElementById('updTx').textContent='⬆ كاين تحديث جديد '+j.tag_name;
-document.getElementById('upd').style.display='flex'}}catch(e){}},1500);
-document.getElementById('updDl').onclick=()=>{send('updates|'+updUrl);document.getElementById('upd').style.display='none'};
-document.getElementById('updLater').onclick=()=>document.getElementById('upd').style.display='none';
+if(!r.ok)throw 0;const j=await r.json();
+const asset=(j.assets||[]).find(a=>a.name=='SF-Surf-Windows.zip');
+if(j.tag_name&&asset&&cmpV(j.tag_name,VERSION)>0){updTag=j.tag_name;updAsset=asset;
+updTx().textContent=T.updAsk.replace('{v}',j.tag_name);updEl().style.display='flex';return true}
+if(manual){updTag='';updTx().textContent=T.updNone;updEl().style.display='flex';
+setTimeout(()=>{if(!updBusy)updEl().style.display='none'},3500)}
+}catch(e){if(manual){updTx().textContent=T.updFail;updEl().style.display='flex';
+setTimeout(()=>updEl().style.display='none',3500)}}return false}
+setTimeout(()=>checkUpdate(false),1500);
+//ZIPSTART
+async function unzipFiles(buf,names){const dv=new DataView(buf),u8=new Uint8Array(buf);
+let eocd=-1;for(let i=buf.byteLength-22;i>=0&&i>buf.byteLength-66000;i--){if(dv.getUint32(i,true)==0x06054b50){eocd=i;break}}
+if(eocd<0)throw new Error('zip');
+const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);const out={};
+for(let n=0;n<count;n++){if(dv.getUint32(off,true)!=0x02014b50)break;
+const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),usize=dv.getUint32(off+24,true);
+const nl=dv.getUint16(off+28,true),el=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true);
+const lho=dv.getUint32(off+42,true);
+const name=new TextDecoder().decode(u8.subarray(off+46,off+46+nl));
+if(names.includes(name)){const lnl=dv.getUint16(lho+26,true),lel=dv.getUint16(lho+28,true);
+const data=u8.subarray(lho+30+lnl+lel,lho+30+lnl+lel+csize);
+let bytes;
+if(method==0)bytes=data.slice();
+else if(method==8){const ds=new DecompressionStream('deflate-raw');
+bytes=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer())}
+else throw new Error('zip method');
+if(bytes.length!=usize)throw new Error('zip size');
+out[name]=bytes}
+off+=46+nl+el+cl}
+return out}
+//ZIPEND
+function sendFile(name,bytes){send('updfile|'+name+'|'+bytes.length);
+const CH=49152;for(let i=0;i<bytes.length;i+=CH){const part=bytes.subarray(i,i+CH);
+let bin='';for(let j=0;j<part.length;j+=8192)bin+=String.fromCharCode.apply(null,part.subarray(j,j+8192));
+send('updchunk|'+btoa(bin))}}
+async function doUpdate(){if(updBusy||!updAsset)return;updBusy=true;
+document.getElementById('updDl').style.display='none';document.getElementById('updLater').style.display='none';
+try{updTx().textContent=T.updDown+' 0%';
+const r=await fetch(updAsset.browser_download_url);if(!r.ok)throw 0;
+const total=updAsset.size||+r.headers.get('content-length')||0;
+const reader=r.body.getReader();const parts=[];let got=0;
+while(true){const{done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;
+if(total)updTx().textContent=T.updDown+' '+Math.min(100,Math.round(got/total*100))+'%'}
+const buf=new Uint8Array(got);let pos=0;for(const part of parts){buf.set(part,pos);pos+=part.length}
+if(updAsset.size&&got!=updAsset.size)throw new Error('size');
+const files=await unzipFiles(buf.buffer,['SF-Surf.exe','WebView2Loader.dll']);
+const exe=files['SF-Surf.exe'],dll=files['WebView2Loader.dll'];
+if(!exe||exe.length<100000||exe[0]!=0x4d||exe[1]!=0x5a)throw new Error('exe');
+updTx().textContent=T.updInstall;
+sendFile('SF-Surf.exe',exe);if(dll&&dll.length>10000)sendFile('WebView2Loader.dll',dll);
+send('updapply');
+}catch(e){updBusy=false;updTx().textContent=T.updFail;
+document.getElementById('updDl').style.display='';document.getElementById('updLater').style.display='';
+setTimeout(()=>updEl().style.display='none',5000)}}
+document.getElementById('updDl').onclick=doUpdate;
+document.getElementById('updLater').onclick=()=>updEl().style.display='none';
 </script>
