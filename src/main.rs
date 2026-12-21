@@ -199,29 +199,54 @@ if((window.__adWhite||[]).includes(location.hostname))return false;
 if(YT&&!ytOn())return false;return true}
 // يوتيوب: نحذف خانات الإعلان من ردّ المشغّل قبل ما يقراها (adPlacements/
 // playerAds/adSlots) — خفيف، يوتيوب فقط، وكي يكون المفتاح مفعّل.
-if(YT){const prune=function(o,d){try{if(!o||typeof o!=='object'||d>6)return o;
-for(const k of['adPlacements','playerAds','adSlots','adBreakHeartbeatParams'])if(k in o)delete o[k];
+if(YT){const prune=function(o,d){try{if(!o||typeof o!=='object'||d>14)return o;
+for(const k of['adPlacements','playerAds','adSlots','adBreakHeartbeatParams','adSlotRenderer','inFeedAdLayoutRenderer','promotedSparklesWebRenderer','promotedVideoRenderer','compactPromotedVideoRenderer','displayAdRenderer','bannerPromoRenderer','searchPyvRenderer','mastheadAdV3Renderer'])if(k in o)delete o[k];
 for(const k in o){const v=o[k];if(v&&typeof v==='object')prune(v,d+1)}}catch(e){}return o};
 const JP=JSON.parse;JSON.parse=function(t,r){const v=JP.call(this,t,r);
 try{if(active()&&typeof t==='string'&&t.length>200&&(t.indexOf('adPlacements')>-1||t.indexOf('playerAds')>-1))prune(v,0)}catch(e){}return v};
 for(const name of['ytInitialPlayerResponse','ytInitialData']){try{let val;
 Object.defineProperty(window,name,{configurable:true,get(){return val},
-set(v){try{if(active())prune(v,0)}catch(e){}val=v}})}catch(e){}}}
-const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.video-ads,#player-ads,#masthead-ad,ytd-ad-slot-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-promoted-video-renderer,ytd-compact-promoted-video-renderer,ytd-display-ad-renderer,ytd-search-pyv-renderer,ytd-masthead-ad-v3-renderer,ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[class*="ad-banner"],[class*="advertisement"]{display:none!important}';
+set(v){try{if(active())prune(v,0)}catch(e){}val=v}})}catch(e){}}
+// تنقّل يوتيوب الداخلي (فيديو ثانٍ بلا إعادة تحميل) يجيب الرد عبر fetch/XHR
+// إلى /youtubei/v1/player و/next — ننقّي نفس الحقول من الرد قبل قراءته.
+const YT_API=/\/youtubei\/v1\/(player|next|browse|search|reel|get_watch|guide)/;
+const hasAds=t=>t.indexOf('adPlacements')>-1||t.indexOf('playerAds')>-1||t.indexOf('adSlots')>-1||t.indexOf('adSlotRenderer')>-1;
+try{const OF=window.fetch;window.fetch=async function(input,init){
+const url=typeof input==='string'?input:(input&&input.url)||'';
+const res=await OF.apply(this,arguments);
+try{if(active()&&YT_API.test(url)){const ct=res.headers.get('content-type')||'';
+if(ct.indexOf('json')>-1){const txt=await res.clone().text();
+if(hasAds(txt)){const data=prune(JP.call(JSON,txt),0);
+const h=new Headers(res.headers);h.delete('content-length');h.delete('content-encoding');
+return new Response(JSON.stringify(data),{status:res.status,statusText:res.statusText,headers:h})}}}}catch(e){}
+return res}}catch(e){}
+try{const XO=XMLHttpRequest.prototype.open,XS=XMLHttpRequest.prototype.send;
+XMLHttpRequest.prototype.open=function(m,u){this.__sfUrl=u;return XO.apply(this,arguments)};
+XMLHttpRequest.prototype.send=function(){const xhr=this;
+try{if(YT_API.test(String(xhr.__sfUrl||''))){
+xhr.addEventListener('readystatechange',function(){
+try{if(xhr.readyState===4&&active()&&typeof xhr.responseText==='string'&&hasAds(xhr.responseText)){
+const clean=JSON.stringify(prune(JP.call(JSON,xhr.responseText),0));
+Object.defineProperty(xhr,'responseText',{configurable:true,get(){return clean}});
+Object.defineProperty(xhr,'response',{configurable:true,get(){return clean}})}}catch(e){}},true)}}catch(e){}
+return XS.apply(this,arguments)}}catch(e){}
+}
+
+const css='.ytp-ad-module,.ytp-ad-overlay-slot,.ytp-ad-image-overlay,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.video-ads,#player-ads,#masthead-ad,ytd-ad-slot-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-promoted-video-renderer,ytd-compact-promoted-video-renderer,ytd-display-ad-renderer,ytd-search-pyv-renderer,ytd-masthead-ad-v3-renderer,ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-rich-section-renderer:has(ytd-statement-banner-renderer),.ytp-ad-player-overlay-layout,.ytp-ad-action-interstitial,.ytp-ad-survey,.ytp-ad-feedback-dialog-renderer,.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[class*="ad-banner"],[class*="advertisement"]{display:none!important}';
 let saved=null;
 function ytTick(){const player=document.querySelector('#movie_player,.html5-video-player');
 const v=player?player.querySelector('video'):document.querySelector('video');
 document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button,button[class*="ytp-ad-skip"]').forEach(b=>{
-try{const r=b.getBoundingClientRect();if(r.width>0&&r.height>0)b.click()}catch(e){}});
+try{if(!b.disabled)b.click()}catch(e){}});
 document.querySelectorAll('.ytp-ad-overlay-close-button,.ytp-ad-overlay-close-container button').forEach(b=>{try{b.click()}catch(e){}});
 // نافذة "مانع الإعلانات" تاع يوتيوب: نخفيها ونعاودو التشغيل
 document.querySelectorAll('ytd-enforcement-message-view-model').forEach(el=>{
 try{const d=el.closest('tp-yt-paper-dialog')||el;d.style.setProperty('display','none','important');
 const bd=document.querySelector('tp-yt-iron-overlay-backdrop');if(bd)bd.style.setProperty('display','none','important');
 if(v&&v.paused)v.play().catch(()=>{})}catch(e){}});
-const adShowing=player&&player.classList.contains('ad-showing');
+const adShowing=player&&(player.classList.contains('ad-showing')||player.classList.contains('ad-interrupting'));
 if(adShowing&&v){if(!saved)saved={muted:v.muted,rate:v.playbackRate};
-try{v.muted=true;if(v.playbackRate<8)v.playbackRate=8;
+try{v.muted=true;if(v.playbackRate<16)v.playbackRate=16;
 if(isFinite(v.duration)&&v.duration>0&&v.currentTime<v.duration-0.3)v.currentTime=v.duration-0.2}catch(e){}}
 else if(saved&&v){try{v.muted=saved.muted;v.playbackRate=saved.rate||1}catch(e){}saved=null}}
 function tick(){if(!active())return;
@@ -235,7 +260,7 @@ const third=host&&host!==location.hostname;
 const std=sizes.some(s=>Math.abs(r.width-s[0])<8&&Math.abs(r.height-s[1])<8);
 if(third&&std&&(kw.test(String(el.className||'')+' '+(el.id||''))||kw.test(el.src||'')))
 el.style.setProperty('display','none','important')})}catch(e){}}
-setInterval(tick,YT?300:700);document.addEventListener('DOMContentLoaded',tick);tick()})();
+setInterval(tick,YT?200:700);document.addEventListener('DOMContentLoaded',tick);tick()})();
 "#;
 fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebResourceRequestedEventHandler, take_pwstr};
