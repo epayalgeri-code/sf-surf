@@ -107,21 +107,29 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd) {
         let _ = wv.add_WebResourceRequested(&WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
             let uri = { let mut u = PWSTR::null(); args.Request()?.Uri(&mut u)?; take_pwstr(u) };
-            let blocked = { let mut st = ad.lock().unwrap();
-                if st.on && !st.white.contains(&st.page_host) && is_ad(&uri) { st.count += 1; true } else { false } };
+            // try_lock : ne jamais bloquer le thread ressources de WebView2 ;
+            // en cas de contention on laisse passer la requête.
+            let blocked = match ad.try_lock() { Ok(mut st) =>
+                if st.on && !st.white.contains(&st.page_host) && is_ad(&uri) { st.count += 1; true } else { false },
+                Err(_) => false };
             if blocked {
                 if let Ok(resp) = env.CreateWebResourceResponse(None, 403, &windows_core::HSTRING::from("Blocked"), &windows_core::HSTRING::from("")) {
                     let _ = args.SetResponse(&resp);
                 }
-                let _ = p.send_event(Ev::Blocked);
+                // Au plus un événement/seconde : éviter d'inonder la boucle UI.
+                static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                let now = now_secs();
+                if LAST.swap(now, std::sync::atomic::Ordering::Relaxed) != now { let _ = p.send_event(Ev::Blocked); }
             }
             Ok(())
         })), &mut token);
     }
 }
-fn save_ad(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) { let st = ad.lock().unwrap();
+fn save_ad(ad: &SharedAd, dir: &std::path::Path, file: &std::path::Path) {
+    let body = { let st = ad.lock().unwrap();
+        format!("{}\n{}", if st.on { "on" } else { "off" }, st.white.iter().cloned().collect::<Vec<_>>().join("\n")) };
     let _ = std::fs::create_dir_all(dir);
-    let _ = std::fs::write(file, format!("{}\n{}", if st.on { "on" } else { "off" }, st.white.iter().cloned().collect::<Vec<_>>().join("\n"))); }
+    let _ = std::fs::write(file, body); }
 fn downloads_dir() -> std::path::PathBuf {
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
@@ -137,9 +145,14 @@ fn unique_path(mut path: std::path::PathBuf) -> std::path::PathBuf {
 fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
+    // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
+    // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
+    // bloquait le thread UI pour toujours (0.1.4 : « يفتح بس يقعد معلق »).
+    let (ad_on, ad_white) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>()) };
+    let init = format!("window.__lang='{lang}';window.__adOn={ad_on};window.__adWhite={};{KEYS}{AD_SCRIPT}", json!(ad_white));
     let builder = WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(rect(w, 0.0, y))
-        .with_initialization_script(&format!("window.__lang='{lang}';window.__adOn={};window.__adWhite={};{KEYS}{AD_SCRIPT}", ad.lock().unwrap().on, json!(ad.lock().unwrap().white.iter().collect::<Vec<_>>())) )
+        .with_initialization_script(&init)
         // Les sites ne peuvent envoyer que ces quatre commandes.
         .with_ipc_handler(move |r| {
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
@@ -290,7 +303,7 @@ fn main() {
                 for t in &tabs { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); }
                 return;
             }
-            Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } }
+            Event::UserEvent(Ev::Page(j)) => { if let Some((_, pv)) = &popup { let _ = pv.evaluate_script(&format!("onPageText({j})")); } return; }
             Event::UserEvent(Ev::Open(u)) => { if u.starts_with("http") { open = Some(u) } }
             Event::UserEvent(Ev::Title(id, s)) => {
                 let mut url = String::new();
@@ -313,12 +326,14 @@ fn main() {
                 }
             }
             Event::UserEvent(Ev::Blocked) => { if pop_open { if let Some((_, pv)) = &popup {
-                let st = ad.lock().unwrap(); let _ = pv.evaluate_script(&format!("setAd({}, {}, false)", st.on, st.count)); } } }
-            Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); }
+                let (on, count) = { let st = ad.lock().unwrap(); (st.on, st.count) };
+                let _ = pv.evaluate_script(&format!("setAd({on}, {count}, false)")); } } return; }
+            Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
             Event::UserEvent(Ev::DlDone(path, ok)) => {
                 let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
                 if ok && !path.is_empty() { last_dl = Some(std::path::PathBuf::from(&path)); }
                 let _ = ui.evaluate_script(&format!("dlDone({}, {})", json!(name), ok));
+                return;
             }
             Event::UserEvent(Ev::Cmd(c)) => {
                 let (cmd, arg) = c.split_once('|').unwrap_or((&c, ""));
@@ -377,13 +392,13 @@ fn main() {
                     "adget" => { if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
                         let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
                     "adtoggle" => { { let mut st = ad.lock().unwrap(); st.on = !st.on; } save_ad(&ad, &dir, &ad_file);
-                        let js = format!("window.__adOn={}", ad.lock().unwrap().on);
+                        let js = { let on = ad.lock().unwrap().on; format!("window.__adOn={on}") };
                         for t in &tabs { let _ = t.view.evaluate_script(&js); }
                         if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
                             let _ = pv.evaluate_script(&format!("setAd({}, {}, {})", st.on, st.count, st.white.contains(&st.page_host))); } }
                     "adwhite" => { let host = host_of(&current_url());
                         if !host.is_empty() { ad.lock().unwrap().white.insert(host); save_ad(&ad, &dir, &ad_file);
-                            let js = format!("window.__adWhite={}", json!(ad.lock().unwrap().white.iter().collect::<Vec<_>>()));
+                            let js = { let wh: Vec<String> = ad.lock().unwrap().white.iter().cloned().collect(); format!("window.__adWhite={}", json!(wh)) };
                             for t in &tabs { let _ = t.view.evaluate_script(&js); } }
                         if let Some((_, pv)) = &popup { let st = ad.lock().unwrap();
                             let _ = pv.evaluate_script(&format!("setAd({}, {}, true)", st.on, st.count)); } }

@@ -76,10 +76,10 @@ browsers, without ads, tracking, or selling user data — ever.
   replaces the current files safely (old renamed, rollback on failure) and
   restarts into the new version. On decline it dismisses and checks again
   next launch. The ⋮ menu «التحقق من التحديثات» runs the same flow.
-  Current version: 0.1.4 (light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
+  Current version: 0.1.5 (startup-hang fix: 0.1.4 could freeze on open — a double mutex lock in tab creation deadlocked the UI thread; adblock filtering now never blocks WebView2's resource thread, blocked-event notifications are throttled, and lightweight events no longer trigger full re-renders. Light ad/tracker blocking — WebView2 resource filtering, cosmetic hiding, YouTube skip, counter, toggle + per-site whitelist; real downloads to the Downloads folder with a
   completion toast — open file / show in folder — plus a local History list
   in the ⋮ menu: search, open, delete, clear all, today/earlier; ⋮ menu fix
-  from 0.1.3 kept). Note: updating *to* 0.1.4 from an older build
+  from 0.1.3 kept). Note: updating *to* 0.1.5 from an older build
   still uses the old flow; in-browser updates apply from 0.1.2 onward, and
   the Windows behaviour is to be confirmed on a real PC.
   **تحديث تلقائي داخل المتصفح** بلا GitHub: يسألك «كاين تحديث جديد —
@@ -92,12 +92,12 @@ This is an early build. Browsing, tabs, homepage, menu, panels, PiP and the loca
 assistant (local page summary, selection translation,
 natural open/search commands; real AI only with your own API key) are real. The **encrypted session vault and actually ending sessions are
 still labelled simulations** inside the browser, Lightness Lab module costs are
-estimates (not measurements), and there is no ad blocker or Chromium/CEF engine yet.
+estimates (not measurements), and there is no Chromium/CEF engine yet (a light built-in ad/tracker blocker exists since 0.1.4; some in-stream YouTube ads may remain).
 
 هذه نسخة مبكرة. التصفح والتبويبات والصفحة الرئيسية والقائمة واللوحات والفيديو
 العائم والمساعد المحلي حقيقيون. أما **الخزنة المشفرة وإنهاء الجلسات فعلياً فما زالا
 محاكاة موسومة** داخل المتصفح، وتكاليف مختبر الخفة تقديرات لا قياسات، ولا يوجد
-حاجب إعلانات ولا محرك Chromium/CEF بعد.
+محرك Chromium/CEF بعد (حاجب إعلانات خفيف موجود منذ 0.1.4، وبعض إعلانات يوتيوب داخل الفيديو قد تبقى).
 
 ## Run / التشغيل (Windows 10/11 x64)
 
