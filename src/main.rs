@@ -6,7 +6,58 @@ use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, We
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String }
-const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext"];
+const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext","tr"];
+
+// ---- الترجمة الحية (0.1.31) ----
+// النص يخرج غير للمزوّد اللي يختارو المستخدم وبضغطتو (المنطق في
+// settings.html). هنا غير جمع النص من الصفحة/الفيديو وتطبيق الترجمة
+// في بلاصتها. مفتاح API ما يوصلش أبداً لJavaScript تاع الصفحة.
+// الفيديو: مسار الترجمة المكتوبة برك؛ بلا subtitles ما كانش تزييف
+// سماع صوت محلي.
+const TR_PAGE_JS: &str = r#"(()=>{try{
+if(window.__sfTrRestore)__sfTrRestore();
+const nodes=[];let total=0;
+const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode(n){
+const p=n.parentElement;if(!p)return 2;
+if(['SCRIPT','STYLE','NOSCRIPT','TEXTAREA','INPUT','CODE','PRE','SELECT','OPTION'].includes(p.tagName))return 2;
+if(p.closest('[contenteditable="true"]'))return 2;
+const t=n.nodeValue.trim();if(t.length<2)return 2;
+if(!/[^\d\s\p{P}\p{S}]/u.test(t))return 2;
+const r=p.getBoundingClientRect();if(r.width==0||r.height==0)return 2;
+return 1}});
+let n;while((n=w.nextNode())&&nodes.length<250&&total<12000){nodes.push(n);total+=n.nodeValue.trim().length}
+window.__sfTrOrig=nodes.map(x=>x.nodeValue);
+window.__sfTrApply=a=>{nodes.forEach((x,i)=>{if(a[i]){const l=x.nodeValue.match(/^\s*/)[0],t=x.nodeValue.match(/\s*$/)[0];x.nodeValue=l+a[i]+t}});return nodes.length};
+window.__sfTrRestore=()=>{nodes.forEach((x,i)=>x.nodeValue=window.__sfTrOrig[i])};
+return {kind:'page',title:document.title,limited:total>=12000||nodes.length>=250,segs:nodes.map(x=>x.nodeValue.trim())};
+}catch(e){return {kind:'page',segs:[],err:String(e)}}})()"#;
+const TR_VIDEO_JS: &str = r#"(()=>{try{
+const vids=[...document.querySelectorAll('video')];let best=null;
+for(const v of vids){for(const tr of v.textTracks||[]){
+if((tr.kind=='subtitles'||tr.kind=='captions')&&tr.cues&&tr.cues.length){best={v,tr};break}}if(best)break}
+if(!best)return {kind:'video',segs:[],nocap:true,hasVideo:vids.length>0};
+const v=best.v,tr=best.tr;tr.mode='hidden';
+const cues=[...tr.cues].slice(0,600);
+window.__sfTrVidApply=(a,speak,lang)=>{
+let ov=document.getElementById('sf-tr-ov');
+if(!ov){ov=document.createElement('div');ov.id='sf-tr-ov';
+ov.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:9%;z-index:2147483647;max-width:min(860px,94vw);background:rgba(10,18,14,.88);color:#fff;font:600 clamp(17px,2.6vw,26px)/1.45 system-ui,sans-serif;text-align:center;padding:10px 18px;border-radius:14px;pointer-events:none;display:none';
+document.body.append(ov)}
+const show=()=>{const act=[...tr.activeCues||[]];
+if(!act.length){ov.style.display='none';return}
+const txt=act.map(c=>a[cues.indexOf(c)]||'').filter(Boolean).join(' ');
+if(txt){ov.textContent=txt;ov.style.display='block';
+if(speak&&window.speechSynthesis){speechSynthesis.cancel();
+const u=new SpeechSynthesisUtterance(txt);u.lang=lang;u.rate=1.05;speechSynthesis.speak(u)}}
+else ov.style.display='none'};
+tr.oncuechange=show;show();
+window.__sfTrVidStop=()=>{tr.oncuechange=null;ov.remove();
+if(window.speechSynthesis)speechSynthesis.cancel()};
+return cues.length};
+return {kind:'video',hasVideo:true,lang:tr.language||'',
+segs:cues.map(c=>String(c.text||'').replace(/<[^>]+>/g,'').trim())};
+}catch(e){return {kind:'video',segs:[],err:String(e)}}})()"#;
+
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 // ---- VPN (0.1.23, مؤقت وبصدق) ----
 // Proton Free خدمة خارجية رسمية: SF Surf ما يستعملش سيرفرات Proton وما
@@ -2039,6 +2090,31 @@ fn main() {
                     "translate" if !arg.trim().is_empty() => {
                         let q: String = arg.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
                         open = Some(format!("https://translate.google.com/?sl=auto&tl=ar&op=translate&text={q}")); open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
+                    "trcollect" => { if let Some(i) = web_idx { let p2 = p.clone();
+                        let js = if arg == "video" { TR_VIDEO_JS } else { TR_PAGE_JS };
+                        let _ = tabs[i].view.evaluate_script_with_callback(js,
+                            move |r| { let _ = p2.send_event(Ev::Page(r)); }); }
+                        else { panel_js(&tabs, &popup, "onPageText({kind:'none',segs:[]})"); } }
+                    "trapply" => { if let Some(i) = web_idx {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(arg) {
+                            if v.is_array() { let _ = tabs[i].view.evaluate_script(
+                                &format!("window.__sfTrApply&&__sfTrApply({v})")); } } } }
+                    "trvidapply" => { if let Some(i) = web_idx {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(arg) {
+                            let segs = v.get("segs").cloned().unwrap_or(json!([]));
+                            let speak = v.get("speak").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let lang = v.get("lang").and_then(|x| x.as_str()).unwrap_or("ar").to_string();
+                            if segs.is_array() { let _ = tabs[i].view.evaluate_script(
+                                &format!("window.__sfTrVidApply&&__sfTrVidApply({segs},{speak},{})", json!(lang))); } } } }
+                    "trrestore" => { if let Some(i) = web_idx {
+                        let _ = tabs[i].view.evaluate_script(
+                            "try{window.__sfTrRestore&&__sfTrRestore()}catch(e){}try{window.__sfTrVidStop&&__sfTrVidStop()}catch(e){}"); } }
+                    "trgoogle" if !arg.trim().is_empty() => {
+                        let (tl, text) = arg.split_once('|').unwrap_or(("ar", arg));
+                        let tl = if ["ar","fr","en","zh-CN","es","de","tr"].contains(&tl) { tl } else { "ar" };
+                        let q: String = text.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                        open = Some(format!("https://translate.google.com/?sl=auto&tl={tl}&op=translate&text={q}"));
+                        open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
                     "findopen" => { let _ = ui.focus(); let _ = ui.evaluate_script("findOpen()"); }
                     "find" | "findnext" | "findprev" => {
                         if let Some(i) = web_idx { let p2 = p.clone();

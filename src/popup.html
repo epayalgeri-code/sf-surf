@@ -69,6 +69,7 @@ html.dark .grp{color:#4ade9e}html.dark #menu{scrollbar-color:#2a4436 transparent
 <button class="pb alt" data-p="fav"><span class="ic" data-icon="star" data-size="20"></span><span class="tx"><b data-k="fav">المفضلة</b><small data-k="favD">مواقعك المحفوظة، محلياً فقط</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb" data-p="ext"><span class="ic" data-icon="puzzle" data-size="20"></span><span class="tx"><b data-k="ext">الإضافات المدمجة</b><small data-k="extD">وحدات مراقبة، بلا جمع بيانات</small></span><span class="ar">‹</span></button>
+<button class="pb" id="trb" data-p="tr"><span class="ic" data-icon="tr" data-size="20"></span><span class="tx"><b data-k="tr">الترجمة</b><small data-k="trD">صفحة · تحديد · فيديو · صوت</small></span><span class="ar">‹</span></button>
 <button class="pb" id="findb"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="find">بحث في الصفحة</b><small>Ctrl+F</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <div class="pb" id="zoomb" style="cursor:default"><span class="ic" data-icon="zoom" data-size="20"></span><span class="tx"><b data-k="zoom">التكبير</b><small>Ctrl + / − / 0</small></span><button id="pzout" data-icon="minus" data-size="15" style="border-radius:999px;padding:4px 9px"></button><button id="pzreset" style="border-radius:999px;padding:4px 9px;font-weight:700">100%</button><button id="pzin" data-icon="plus" data-size="15" style="border-radius:999px;padding:4px 9px"></button></div>
@@ -108,7 +109,7 @@ let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
 // تنظيم القائمة (0.1.26): مجموعات + تمرير داخل القائمة، عائمة فوق الصفحة.
-(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['ext','findb','zoomb','shotb','shotcopyb','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
+(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['trb','ext','findb','zoomb','shotb','shotcopyb','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
 const ttl=menu.querySelector('.ttl');menu.querySelectorAll('.sep').forEach(e=>e.remove());
 for(const [k,ids] of G){const h=document.createElement('div');h.className='grp';h.dataset.k=k;h.textContent=k;menu.append(h);
 for(const id of ids){const el=document.getElementById(id)||menu.querySelector('[data-p="'+id+'"]');if(el)menu.append(el)}}
