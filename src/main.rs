@@ -173,6 +173,7 @@ if(window.__lang)setLangBase(window.__lang);applyLang();
 const I18N: &str = include_str!("i18n.js");
 const SETTINGS: &str = include_str!("settings.html");
 fn html(s: &str) -> String { s.replace("/*__I18N__*/", I18N) }
+fn settings_html() -> &'static str { static H: std::sync::OnceLock<String> = std::sync::OnceLock::new(); H.get_or_init(|| html(SETTINGS)) }
 // Window icon = Leonardo's chosen logo (green S + red F) drawn as polygons
 // in a white rounded square; same paths as assets/icon.svg. No dependency.
 fn window_icon() -> Option<tao::window::Icon> {
@@ -1042,9 +1043,9 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             let name = path.as_ref().and_then(|v| v.to_str()).unwrap_or("").to_string();
             let _ = f.send_event(Ev::DlDone(name, ok));
         });
-    let builder = if is_settings { builder.with_html(html(SETTINGS)) }
+    let builder = if is_settings { builder.with_html(settings_html()) }
         else if url.is_empty() { builder.with_html(html(if private { PRIV } else { HOME })) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad, isolated); attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
+    let view = builder.build_as_child(w).ok()?; if !is_settings { attach_adblock(&view, p, ad, isolated); } attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
     Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if private && url.is_empty() { priv_title(lang).into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new(), private, profile: profile.into() })
 }
 

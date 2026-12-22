@@ -11,7 +11,7 @@
          IgnorableNamespaces="uap rescap">
   <Identity Name="SFSoft.SFSurf"
             Publisher="CN=D3F2491D-EA51-41D7-AE24-7F596257AF60"
-            Version="0.1.33.0"
+            Version="0.1.34.0"
             ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>SF Surf</DisplayName>
