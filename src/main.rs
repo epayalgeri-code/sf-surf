@@ -35,7 +35,11 @@ const TR_VIDEO_JS: &str = r#"(()=>{try{
 const vids=[...document.querySelectorAll('video')];let best=null;
 for(const v of vids){for(const tr of v.textTracks||[]){
 if((tr.kind=='subtitles'||tr.kind=='captions')&&tr.cues&&tr.cues.length){best={v,tr};break}}if(best)break}
-if(!best)return {kind:'video',segs:[],nocap:true,hasVideo:vids.length>0};
+if(!best){const yt=/(^|\.)youtube\.com$/.test(location.hostname);
+if(yt&&vids.length){const btn=document.querySelector('.ytp-subtitles-button');
+if(btn&&btn.getAttribute('aria-pressed')!='true')btn.click();
+return {kind:'video',segs:[],yt:true,hasVideo:true}}
+return {kind:'video',segs:[],nocap:true,hasVideo:vids.length>0}}
 const v=best.v,tr=best.tr;tr.mode='hidden';
 const cues=[...tr.cues].slice(0,600);
 window.__sfTrVidApply=(a,speak,lang)=>{
@@ -57,6 +61,41 @@ return cues.length};
 return {kind:'video',hasVideo:true,lang:tr.language||'',
 segs:cues.map(c=>String(c.text||'').replace(/<[^>]+>/g,'').trim())};
 }catch(e){return {kind:'video',segs:[],err:String(e)}}})()"#;
+
+// يوتيوب (0.1.32): يخفي مسار الترجمة، بصح يعرضها في DOM
+// (.ytp-caption-segment). نراقبوها ونترجمو كل سطر مباشرة فوق الفيديو
+// بـ MyMemory برك — مفتاح API تاع المستخدم ما يوصلش أبداً للصفحة.
+fn tr_live_js(lang: &str, speak: bool) -> String {
+    format!(r#"(()=>{{try{{
+if(window.__sfTrLiveStop)__sfTrLiveStop();
+const lang={},speak={};
+let ov=document.getElementById('sf-tr-ov');
+if(!ov){{ov=document.createElement('div');ov.id='sf-tr-ov';document.body.append(ov)}}
+ov.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12%;z-index:2147483647;max-width:min(860px,94vw);background:rgba(10,18,14,.88);color:#fff;font:600 clamp(17px,2.6vw,26px)/1.45 system-ui,sans-serif;text-align:center;padding:10px 18px;border-radius:14px;pointer-events:none;display:none';
+const cap=document.querySelector('.ytp-caption-window-container');
+const capPrev=cap?cap.style.opacity:'';
+if(cap)cap.style.opacity='0';
+const cache={{}};let last='',timer=0,seq=0;
+const speakTx=t=>{{if(speak&&window.speechSynthesis){{speechSynthesis.cancel();
+const u=new SpeechSynthesisUtterance(t);u.lang=lang;u.rate=1.08;speechSynthesis.speak(u)}}}};
+const run=async()=>{{const segs=[...document.querySelectorAll('.ytp-caption-segment')];
+const txt=segs.map(s=>s.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ');
+if(!txt){{ov.style.display='none';last='';return}}
+if(txt==last)return;last=txt;const my=++seq;
+if(cache[txt]){{ov.textContent=cache[txt];ov.style.display='block';speakTx(cache[txt]);return}}
+try{{const r=await fetch('https://api.mymemory.translated.net/get?q='+
+encodeURIComponent(txt.slice(0,500))+'&langpair='+encodeURIComponent('autodetect|'+lang));
+const j=await r.json();const out=j&&j.responseData&&j.responseData.translatedText;
+if(my!=seq||!out||/QUERY LENGTH LIMIT|INVALID|MYMEMORY WARNING/i.test(out))return;
+cache[txt]=out;ov.textContent=out;ov.style.display='block';speakTx(out)}}catch(e){{}}}};
+const obs=new MutationObserver(()=>{{clearTimeout(timer);timer=setTimeout(run,180)}});
+obs.observe(document.body,{{childList:true,subtree:true,characterData:true}});
+run();
+window.__sfTrLiveStop=()=>{{obs.disconnect();clearTimeout(timer);ov.remove();
+if(cap)cap.style.opacity=capPrev;if(window.speechSynthesis)speechSynthesis.cancel()}};
+window.__sfTrVidStop=window.__sfTrLiveStop;
+return true}}catch(e){{return false}}}})()"#, json!(lang), speak)
+}
 
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 // ---- VPN (0.1.23, مؤقت وبصدق) ----
@@ -2106,9 +2145,15 @@ fn main() {
                             let lang = v.get("lang").and_then(|x| x.as_str()).unwrap_or("ar").to_string();
                             if segs.is_array() { let _ = tabs[i].view.evaluate_script(
                                 &format!("window.__sfTrVidApply&&__sfTrVidApply({segs},{speak},{})", json!(lang))); } } } }
+                    "trlive" => { if let Some(i) = web_idx {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(arg) {
+                            let lang = v.get("lang").and_then(|x| x.as_str()).unwrap_or("ar");
+                            let lang = if ["ar","fr","en","zh-CN","es","de","tr"].contains(&lang) { lang } else { "ar" };
+                            let speak = v.get("speak").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let _ = tabs[i].view.evaluate_script(&tr_live_js(lang, speak)); } } }
                     "trrestore" => { if let Some(i) = web_idx {
                         let _ = tabs[i].view.evaluate_script(
-                            "try{window.__sfTrRestore&&__sfTrRestore()}catch(e){}try{window.__sfTrVidStop&&__sfTrVidStop()}catch(e){}"); } }
+                            "try{window.__sfTrRestore&&__sfTrRestore()}catch(e){}try{window.__sfTrVidStop&&__sfTrVidStop()}catch(e){}try{window.__sfTrLiveStop&&__sfTrLiveStop()}catch(e){}"); } }
                     "trgoogle" if !arg.trim().is_empty() => {
                         let (tl, text) = arg.split_once('|').unwrap_or(("ar", arg));
                         let tl = if ["ar","fr","en","zh-CN","es","de","tr"].contains(&tl) { tl } else { "ar" };

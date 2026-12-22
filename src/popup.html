@@ -56,6 +56,13 @@ html.dark a{color:#4ade9e}
 #menu::-webkit-scrollbar{width:6px}#menu::-webkit-scrollbar-thumb{background:#b9cec1;border-radius:99px}#menu::-webkit-scrollbar-track{background:transparent}
 .grp{font-size:11px;font-weight:800;letter-spacing:.4px;color:#087a48;margin:12px 4px 2px;text-transform:uppercase}
 .grp:first-of-type{margin-top:4px}
+.zgroup{display:inline-flex;align-items:center;gap:2px;background:#eef6f1;border:1px solid #cfe6d7;border-radius:999px;padding:3px;box-shadow:inset 0 1px 3px rgba(8,122,72,.08)}
+.zbtn{border:0;background:transparent;color:#087a48;border-radius:999px;min-width:34px;height:30px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;transition:background .18s,color .18s,transform .18s,box-shadow .18s}
+.zbtn:hover{background:#fff;color:#065c36;box-shadow:0 2px 8px rgba(8,122,72,.16);transform:translateY(-1px)}
+.zbtn:active{transform:scale(.94);box-shadow:none}
+.zbtn:focus-visible{outline:2px solid #087a48;outline-offset:2px}
+.zreset{min-width:52px;font-variant-numeric:tabular-nums}
+html.dark .zgroup{background:#16241c;border-color:#2a4436}html.dark .zbtn{color:#4ade9e}html.dark .zbtn:hover{background:#1c2f24;color:#8ff0b8}
 html.dark .grp{color:#4ade9e}html.dark #menu{scrollbar-color:#2a4436 transparent}
 </style>
 <div id="card">
@@ -72,7 +79,7 @@ html.dark .grp{color:#4ade9e}html.dark #menu{scrollbar-color:#2a4436 transparent
 <button class="pb" id="trb" data-p="tr"><span class="ic" data-icon="tr" data-size="20"></span><span class="tx"><b data-k="tr">الترجمة</b><small data-k="trD">صفحة · تحديد · فيديو · صوت</small></span><span class="ar">‹</span></button>
 <button class="pb" id="findb"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="find">بحث في الصفحة</b><small>Ctrl+F</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
-<div class="pb" id="zoomb" style="cursor:default"><span class="ic" data-icon="zoom" data-size="20"></span><span class="tx"><b data-k="zoom">التكبير</b><small>Ctrl + / − / 0</small></span><button id="pzout" data-icon="minus" data-size="15" style="border-radius:999px;padding:4px 9px"></button><button id="pzreset" style="border-radius:999px;padding:4px 9px;font-weight:700">100%</button><button id="pzin" data-icon="plus" data-size="15" style="border-radius:999px;padding:4px 9px"></button></div>
+<div class="pb" id="zoomb" style="cursor:default"><span class="ic" data-icon="zoom" data-size="20"></span><span class="tx"><b data-k="zoom">التكبير</b><small>Ctrl + / − / 0</small></span><span class="zgroup"><button class="zbtn" id="pzout" data-icon="minus" data-size="15" aria-label="-"></button><button class="zbtn zreset" id="pzreset">100%</button><button class="zbtn" id="pzin" data-icon="plus" data-size="15" aria-label="+"></button></span></div>
 <div class="sep"></div>
 <button class="pb" id="shotb"><span class="ic" data-icon="shot" data-size="20"></span><span class="tx"><b data-k="shot">سكرين شوت</b><small data-k="shotD">الجزء المرئي · PNG في الصور</small></span><span style="font-size:11px;color:#8aa">Ctrl+Shift+S</span></button>
 <button class="pb" id="shotcopyb"><span class="ic" data-icon="clip" data-size="20"></span><span class="tx"><b data-k="shotCopy">نسخ السكرين شوت</b><small data-k="shotCopyD">ينسخ الصورة للحافظة</small></span><span class="ar">‹</span></button>
@@ -179,11 +186,28 @@ get open(){return `<h2>${sfIcon('info',24)} ${T.openH}</h2><div class="grid">
 <div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div class="card" style="margin-top:8px;text-align:center"><p style="line-height:1.7">${T.coffeeNote}</p><button class="big" id="coffee">${sfIcon('coffee',17)} ${T.coffee}</button><p id="coffeemsg"></p></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`},
 get prof(){return `<h2>${sfIcon('user',24)} ${T.profH}</h2><p style="line-height:1.7">${T.profNote}</p><div id="proflist"></div>
 <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input id="profname" maxlength="32" style="flex:1;min-width:160px;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="big" id="profcreate"></button></div>`},
+get tr(){return `<h2>${sfIcon('tr',24)} ${T.trH}</h2><p style="line-height:1.7">${T.trNote}</p>
+<div class="card" style="margin-bottom:8px"><b>${T.trTo}</b><div class="chips" id="trLangs" style="margin-top:8px"></div>
+<b style="display:block;margin-top:12px">${T.trProv}</b><div id="trProvs" style="display:grid;gap:6px;margin-top:8px"></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="trSpeakVid"> ${sfIcon('mega',16)} ${T.trSpeakVid}</label></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+<button class="big" id="trPageB">${sfIcon('file',16)} ${T.trPage}</button>
+<button class="big" id="trSelB">${sfIcon('target',16)} ${T.trSel}</button>
+<button class="big" id="trVideoB">${sfIcon('cc',16)} ${T.trVideo}</button>
+<button class="chip" id="trRestoreB">${sfIcon('reset',15)} ${T.trRestore}</button></div>
+<div class="card"><textarea id="trIn" rows="3" placeholder="${T.trManualPh}" style="width:100%;border:1px solid #d8e5dd;border-radius:12px;padding:10px 12px;font:inherit;resize:vertical"></textarea>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+<button class="big" id="trGoB">${sfIcon('tr',16)} ${T.trGo}</button>
+<button class="chip" id="trMicB">${sfIcon('mic',15)} ${T.trMic}</button>
+<button class="chip" id="trSpeakB">${sfIcon('mega',15)} ${T.trSpeak}</button>
+<button class="chip" id="trStopB">${sfIcon('x',15)} ${T.trStop}</button></div>
+<p id="trMsg" style="line-height:1.7"></p>
+<b>${T.trResult}</b><div id="trOut" style="white-space:pre-wrap;line-height:1.8;margin-top:6px"></div></div>`},
 get ext(){return `<h2>${sfIcon('puzzle',24)} ${T.extH}</h2><p style="line-height:1.7">${T.extNote}</p><div id="extlist"></div>`}};
 const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;menu.style.display='none';pc.innerHTML=P[p];
-panel.style.display='block';send(p=='bot'?'popsize|580|600':'popsize|580|440');
+panel.style.display='block';send(p=='bot'||p=='tr'?'popsize|580|640':'popsize|580|440');
 card.classList.remove('show');requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('show')));
 if(p=='lite'){document.getElementById('lc').textContent=tabCount;
 const lm=document.getElementById('litemeasure');lm.innerHTML=sfIcon('cpu',15)+' '+T.liteMeasure;lm.onclick=()=>send('liteget');
@@ -237,7 +261,8 @@ if(p=='open'){const cb=document.getElementById('coffee');
 if(!DONATE_URL){cb.disabled=true;cb.style.opacity='.55';cb.style.cursor='default';
 document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeSoon}
 else cb.onclick=()=>send('open|'+DONATE_URL)}
-if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}}
+if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}
+if(p=='tr'){initTr(true)}}
 let HIST=[];
 function setLite(d){const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
 set('lram',d.ram);set('lpriv',d.priv);set('lprocs',d.procs);set('lexe',d.exe_kb);
@@ -298,7 +323,7 @@ document.querySelectorAll('.ar').forEach(a=>a.textContent=LANG=='ar'?'‹':'›'
 function setLang(l){setLangBase(l);applyLang();setThemeState(isDark);if(curPanel)show(curPanel)}
 applyLang();
 send('popready');
-document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{send('settings|'+b.dataset.p);send('popclose')});
+document.querySelectorAll('.pb[data-p]').forEach(b=>b.onclick=()=>{if(b.dataset.p=='tr'){show('tr');return}send('settings|'+b.dataset.p);send('popclose')});
 let isDark=false;function setThemeState(dark){isDark=!!dark;sfSetTheme(dark);const e=document.getElementById('nightState');if(e)e.textContent=T.nightD+' — '+(dark?T.adOn:T.adOff)}
 document.getElementById('nightb').onclick=()=>send('themetoggle');
 document.getElementById('privb').onclick=()=>send('newpriv');
@@ -355,6 +380,7 @@ const freq={};text.toLowerCase().split(/[^\p{L}\p{N}]+/u).forEach(w=>{if(w.lengt
 return sents.map((x,i)=>[x,i,x.toLowerCase().split(/[^\p{L}\p{N}]+/u).reduce((a,w)=>a+(freq[w]||0),0)/Math.sqrt(x.length)])
 .sort((a,b)=>b[2]-a[2]).slice(0,5).sort((a,b)=>a[1]-b[1]).map(x=>'• '+x[0]).join('\n')}
 async function onPageText(d){const mode=pageWait;pageWait=null;const t=window._typing;
+if(mode&&mode.startsWith('tr')){trOnPage(mode,d);return}
 if(mode=='sel'){const sel=(d.sel||'').trim();
 if(!sel){setBot(t,T.noSel);return}
 if(apiCfg().key){try{setBot(t,await apiChat([SYS(),{role:'user',content:T.trPrompt+'\n'+sel.slice(0,3000)}]));return}catch(e){}}
@@ -376,6 +402,103 @@ ch.append(d);ch.scrollTop=ch.scrollHeight;return d}
 function setBot(d,text){if(!d)return;const w=d.querySelector('.who');
 d.textContent='';if(w)d.append(w);d.append(document.createTextNode(text));
 const ch=document.getElementById('chat');if(ch){ch.scrollTop=ch.scrollHeight;chatHTML=ch.innerHTML}}
+// ---- الترجمة الحية (0.1.31): مزوّد باختيار المستخدم، بلا إرسال صامت ----
+const TR_LANGNAME={ar:'Arabic',fr:'French',en:'English',zh:'Simplified Chinese',es:'Spanish',de:'German',tr:'Turkish'};
+const TR_BCP={ar:'ar',fr:'fr',en:'en',zh:'zh-CN',es:'es',de:'de',tr:'tr'};
+function trCfg(){try{return JSON.parse(localStorage.getItem('sftr')||'{}')}catch(e){return{}}}
+function trSave(c){try{localStorage.setItem('sftr',JSON.stringify(c))}catch(e){}}
+function trMsg(m){const e=document.getElementById('trMsg');if(e)e.textContent=m||''}
+function trOut(t){const e=document.getElementById('trOut');if(e)e.textContent=t||''}
+function trStartVideo(){const c=trCfg();if(!c.prov){trMsg(T.trChooseProv);return}if(c.prov=='ai'&&!apiCfg().key){trMsg(T.trNoKey);return}if(c.prov=='google'){trMsg(T.trProvGD);return}trMsg(T.trWorking);pageWait='trvideo';send('trcollect|video')}
+function initTr(auto){const c=trCfg();if(!c.lang)c.lang=LANG;
+const lr=document.getElementById('trLangs');lr.textContent='';
+LANGS.forEach(([code,name])=>{const b=document.createElement('button');b.className='chip';b.textContent=name;
+if(code==c.lang){b.style.background='#087a48';b.style.color='#fff'}
+b.onclick=()=>{const x=trCfg();x.lang=code;trSave(x);initTr(false);if(trCfg().prov)trStartVideo()};lr.append(b)});
+const pv=document.getElementById('trProvs');pv.textContent='';
+[['ai',T.trProvAi,T.trProvAiD],['mm',T.trProvMm,T.trProvMmD],['google',T.trProvG,T.trProvGD]].forEach(([id,name,desc])=>{
+const d=document.createElement('label');d.className='mod';d.style.cursor='pointer';
+const r=document.createElement('input');r.type='radio';r.name='trprov';r.checked=c.prov==id;
+r.onchange=()=>{const x=trCfg();x.prov=id;trSave(x);trStartVideo()};
+const tx=document.createElement('span');tx.style.flex='1';
+const b=document.createElement('b');b.textContent=name;
+const sm=document.createElement('small');sm.textContent=desc;sm.style.display='block';sm.style.opacity='.75';
+tx.append(b,sm);d.append(r,tx);pv.append(d)});
+const sv=document.getElementById('trSpeakVid');sv.checked=!!c.speakVid;
+sv.onchange=()=>{const x=trCfg();x.speakVid=sv.checked;trSave(x)};
+const need=()=>{const x=trCfg();if(!x.prov){trMsg(T.trChooseProv);return null}
+if(x.prov=='ai'&&!apiCfg().key){trMsg(T.trNoKey);return null}return x};
+document.getElementById('trPageB').onclick=()=>{if(!need())return;
+if(trCfg().prov=='google'){trMsg(T.trProvGD);return}
+trMsg(T.trWorking);pageWait='trpage';send('trcollect|page')};
+document.getElementById('trVideoB').onclick=trStartVideo;
+document.getElementById('trSelB').onclick=()=>{if(!need())return;
+trMsg(T.trWorking);pageWait='trsel';send('pagetext')};
+document.getElementById('trRestoreB').onclick=()=>{send('trrestore');trMsg('')};
+document.getElementById('trGoB').onclick=async()=>{const x=need();if(!x)return;
+const text=document.getElementById('trIn').value.trim();if(!text)return;
+if(x.prov=='google'){send('trgoogle|'+TR_BCP[x.lang||LANG]+'|'+text.slice(0,1500));return}
+trMsg(T.trWorking);try{trOut(await trText(text,x));trMsg('')}catch(e){trMsg(T.trFail)}};
+document.getElementById('trSpeakB').onclick=()=>{const t=document.getElementById('trOut').textContent.trim();
+if(t)trSpeak(t,trCfg().lang||LANG)};
+document.getElementById('trStopB').onclick=()=>{if(window.speechSynthesis)speechSynthesis.cancel()};
+document.getElementById('trMicB').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){trMsg(T.trVoiceNo);return}
+try{const rec=new SR();rec.lang=TR_BCP[LANG]||'ar';rec.interimResults=false;
+rec.onresult=e=>{document.getElementById('trIn').value=e.results[0][0].transcript};
+rec.onerror=()=>trMsg(T.trVoiceNo);rec.start()}catch(e){trMsg(T.trVoiceNo)}};if(auto&&trCfg().prov)trStartVideo();else if(auto)trMsg(T.trChooseProv)}
+function trSpeak(text,lang){if(!window.speechSynthesis)return;
+speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.slice(0,1200));
+u.lang=TR_BCP[lang]||lang;
+const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
+if(v)u.voice=v;speechSynthesis.speak(u)}
+async function trText(text,c){const lang=c.lang||LANG;
+if(c.prov=='ai')return apiChat([{role:'system',content:'You are a translator. Translate the user text to '+TR_LANGNAME[lang]+'. Output only the translation, no explanation.'},
+{role:'user',content:text.slice(0,6000)}]);
+const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text.slice(0,500))+
+'&langpair='+encodeURIComponent('autodetect|'+TR_BCP[lang]));
+if(!r.ok)throw 0;const j=await r.json();
+const out=j&&j.responseData&&j.responseData.translatedText;
+if(!out||/QUERY LENGTH LIMIT|INVALID|MYMEMORY WARNING/i.test(out))throw 0;return out}
+async function trSegs(segs,c){const lang=c.lang||LANG;const out=new Array(segs.length).fill('');
+const idx=segs.map((s,i)=>i).filter(i=>segs[i]&&segs[i].trim());
+if(c.prov=='ai'){let chunk=[],chars=0;
+const flush=async()=>{if(!chunk.length)return;
+const arr=chunk.map(i=>segs[i]);
+const res=await apiChat([{role:'system',content:'You are a translator. Translate each string in the JSON array to '+
+TR_LANGNAME[lang]+'. Reply with ONLY a JSON array of strings, same length and order, no markdown.'},
+{role:'user',content:JSON.stringify(arr)}]);
+let parsed=null;try{parsed=JSON.parse(res.replace(/^```(json)?|```$/gm,'').trim())}catch(e){}
+if(Array.isArray(parsed)&&parsed.length==arr.length)chunk.forEach((ci,k)=>out[ci]=String(parsed[k]||''));
+else for(const ci of chunk)out[ci]=await trText(segs[ci],c);
+chunk=[];chars=0};
+for(const i of idx){chunk.push(i);chars+=segs[i].length;
+if(chars>3500||chunk.length>=40)await flush()}
+await flush();return out}
+// MyMemory: وحدة بوحدة، سقف باش ما نضربوش الحد اليومي دفعة وحدة.
+let done=0;for(const i of idx){if(done>=120)break;
+try{out[i]=await trText(segs[i],c)}catch(e){if(done==0)throw e;break}
+done++}return out}
+async function trOnPage(mode,d){const c=trCfg();
+try{
+if(mode=='trsel'){const sel=(d.sel||'').trim();
+if(!sel){trMsg(T.noSel);return}
+if(c.prov=='google'){send('trgoogle|'+TR_BCP[c.lang||LANG]+'|'+sel.slice(0,1500));trMsg('');return}
+const out=await trText(sel,c);trOut(out);trMsg('');return}
+if(mode=='trpage'){const segs=d.segs||[];
+if(!segs.length){trMsg(T.noText);return}
+const out=await trSegs(segs,c);
+send('trapply|'+JSON.stringify(out));
+trMsg(T.trDonePage+(d.limited?' '+T.trLimit:''));return}
+if(mode=='trvideo'){const segs=d.segs||[];
+if(!d.hasVideo){trMsg(T.trNoVideo);return}
+if(d.yt){if(c.prov!='mm'){trMsg(T.trYtMm);return}send('trlive|'+JSON.stringify({lang:TR_BCP[c.lang||LANG],speak:!!c.speakVid}));trMsg(T.trDoneVideo);return}
+if(d.nocap||!segs.length){trMsg(T.trNoCap);return}
+const out=await trSegs(segs,c);
+send('trvidapply|'+JSON.stringify({segs:out,speak:!!c.speakVid,lang:TR_BCP[c.lang||LANG]}));
+trMsg(T.trDoneVideo);return}
+}catch(e){trMsg(T.trFail)}}
+
 function initBot(){const a=document.getElementById('ask');a.focus();
 document.getElementById('send').onclick=ask;a.onkeydown=e=>{if(e.key=='Enter')ask()};
 document.querySelectorAll('.chip[data-qk]').forEach(c=>c.onclick=()=>{a.value=T[c.dataset.qk];ask()});

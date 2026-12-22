@@ -513,6 +513,7 @@ send('trapply|'+JSON.stringify(out));
 trMsg(T.trDonePage+(d.limited?' '+T.trLimit:''));return}
 if(mode=='trvideo'){const segs=d.segs||[];
 if(!d.hasVideo){trMsg(T.trNoVideo);return}
+if(d.yt){if(c.prov!='mm'){trMsg(T.trYtMm);return}send('trlive|'+JSON.stringify({lang:TR_BCP[c.lang||LANG],speak:!!c.speakVid}));trMsg(T.trDoneVideo);return}
 if(d.nocap||!segs.length){trMsg(T.trNoCap);return}
 const out=await trSegs(segs,c);
 send('trvidapply|'+JSON.stringify({segs:out,speak:!!c.speakVid,lang:TR_BCP[c.lang||LANG]}));
