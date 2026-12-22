@@ -67,7 +67,7 @@ const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=do
 let tabCount=0,lastState=null;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
-onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
+onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='s'&&e.shiftKey){e.preventDefault();send('shot')}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
 function render(s){lastState=s;tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
@@ -123,6 +123,7 @@ document.getElementById('dlshowb').style.display=btns?'':'none';document.getElem
 e.style.display='flex';clearTimeout(dlTimer);if(btns)dlTimer=setTimeout(()=>e.style.display='none',12000)}
 function dlStart(n){dlState=['start',n,true];dlShow(T.dling+' '+n,false,'download')}
 function dlDone(n,ok){dlState=['done',n,ok];dlShow((ok?T.dlDone:T.dlFail)+' '+n,ok,ok?'check':'x')}
+function shotDone(n,ok,copy){dlState=null;dlShow(ok?(copy?T.shotCopied:T.shotSaved+' '+n):T.shotFail,ok&&!copy,ok?'shot':'x');if(ok&&copy)dlTimer=setTimeout(()=>document.getElementById('dltoast').style.display='none',6000)}
 document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
 document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';

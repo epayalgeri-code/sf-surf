@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String) }
+enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String }
 const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
@@ -664,6 +664,114 @@ fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::pa
     let _ = std::fs::create_dir_all(dir);
     let _ = std::fs::write(file, json!({"urls": urls, "active": act}).to_string());
 }
+
+// ---- سكرين شوت (0.1.29): CapturePreview الأصلي تاع WebView2 ----
+// يلتقط الجزء المرئي من الصفحة برك (ماشي الصفحة كاملة — بصدق، CapturePreview
+// ما يعطيش full-page). الحفظ PNG في Pictures (ولا Downloads إذا ما كانش)
+// باسم فيه التاريخ والوقت، ولا النسخ للحافظة بصيغة PNG. الاختصار
+// Ctrl+Shift+S أصلي عبر AcceleratorKeyPressed: المواقع ما تقدرش تطلقو
+// وحدها عبر ipc، غير ضغطة حقيقية من المستخدم ولا قائمة ⋮.
+fn pictures_dir() -> std::path::PathBuf {
+    if let Some(h) = std::env::var_os("USERPROFILE") {
+        let d = std::path::PathBuf::from(h).join("Pictures");
+        if std::fs::create_dir_all(&d).is_ok() { return d; }
+    }
+    downloads_dir()
+}
+fn shot_name() -> String {
+    #[repr(C)] struct SysTime { y: u16, mo: u16, dow: u16, d: u16, h: u16, mi: u16, sec: u16, ms: u16 }
+    unsafe extern "system" { fn GetLocalTime(t: *mut SysTime); }
+    let mut t = SysTime { y: 0, mo: 0, dow: 0, d: 0, h: 0, mi: 0, sec: 0, ms: 0 };
+    unsafe { GetLocalTime(&mut t); }
+    format!("SF-Surf-{:04}{:02}{:02}-{:02}{:02}{:02}.png", t.y, t.mo, t.d, t.h, t.mi, t.sec)
+}
+fn clipboard_png(bytes: &[u8]) -> bool {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::DataExchange::*;
+    use windows::Win32::System::Memory::*;
+    unsafe {
+        let fmt = RegisterClipboardFormatW(windows_core::w!("PNG"));
+        if fmt == 0 || OpenClipboard(None).is_err() { return false; }
+        let mut ok = false;
+        if EmptyClipboard().is_ok() {
+            if let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) {
+                let ptr = GlobalLock(mem) as *mut u8;
+                if !ptr.is_null() {
+                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+                    let _ = GlobalUnlock(mem);
+                    // الحافظة تولي مالكة الذاكرة كي تنجح.
+                    ok = SetClipboardData(fmt, Some(HANDLE(mem.0))).is_ok();
+                }
+            }
+        }
+        let _ = CloseClipboard();
+        ok
+    }
+}
+fn capture_shot(view: &WebView, proxy: &EventLoopProxy<Ev>, copy: bool) {
+    use webview2_com::{CapturePreviewCompletedHandler, Microsoft::Web::WebView2::Win32::*};
+    use windows::Win32::System::Com::{IStream, STREAM_SEEK_SET};
+    use wry::WebViewExtWindows;
+    let fail = |p: &EventLoopProxy<Ev>| { let _ = p.send_event(Ev::Shot(String::new(), false, copy)); };
+    let Some(stream) = (unsafe { windows::Win32::UI::Shell::SHCreateMemStream(None) }) else { fail(proxy); return; };
+    let p = proxy.clone();
+    let stream2: IStream = stream.clone();
+    let handler = CapturePreviewCompletedHandler::create(Box::new(move |hr| {
+        let mut result: Option<String> = None;
+        if hr.is_ok() {
+            unsafe {
+                let _ = stream2.Seek(0, STREAM_SEEK_SET, None);
+                let mut bytes: Vec<u8> = Vec::new();
+                let mut buf = [0u8; 65536];
+                loop {
+                    let mut read = 0u32;
+                    let r = stream2.Read(buf.as_mut_ptr() as *mut core::ffi::c_void, buf.len() as u32, Some(&mut read));
+                    if r.is_err() || read == 0 { break; }
+                    bytes.extend_from_slice(&buf[..read as usize]);
+                    if bytes.len() > 64 * 1024 * 1024 { break; }
+                }
+                // PNG صحيح يبدا بتوقيع معروف؛ غير هكا ما نحفظوش ملف فارغ/خاسر.
+                if bytes.len() > 8 && bytes[..8] == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a] {
+                    if copy {
+                        if clipboard_png(&bytes) { result = Some(String::new()); }
+                    } else {
+                        let path = unique_path(pictures_dir().join(shot_name()));
+                        if std::fs::write(&path, &bytes).is_ok() {
+                            result = Some(path.to_string_lossy().into_owned());
+                        }
+                    }
+                }
+            }
+        }
+        let ok = result.is_some();
+        let _ = p.send_event(Ev::Shot(result.unwrap_or_default(), ok, copy));
+        Ok(())
+    }));
+    let r = unsafe { view.webview().CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &stream, &handler) };
+    if r.is_err() { fail(proxy); }
+}
+fn attach_shot_key(view: &WebView, proxy: &EventLoopProxy<Ev>) {
+    use webview2_com::{AcceleratorKeyPressedEventHandler, Microsoft::Web::WebView2::Win32::*};
+    use wry::WebViewExtWindows;
+    unsafe extern "system" { fn GetAsyncKeyState(vk: i32) -> i16; }
+    let p = proxy.clone();
+    unsafe {
+        let mut token = Default::default();
+        let _ = view.controller().add_AcceleratorKeyPressed(
+            &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                let mut vk = 0u32;
+                if args.KeyEventKind(&mut kind).is_ok() && args.VirtualKey(&mut vk).is_ok()
+                    && kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && vk == 0x53 // S
+                    && GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x10) < 0 { // Ctrl+Shift
+                    let _ = args.SetHandled(true);
+                    let _ = p.send_event(Ev::Cmd("shot".into()));
+                }
+                Ok(())
+            })), &mut token);
+    }
+}
 fn downloads_dir() -> std::path::PathBuf {
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
@@ -801,7 +909,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if is_settings { builder.with_html(html(SETTINGS)) }
         else if url.is_empty() { builder.with_html(html(if private { PRIV } else { HOME })) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad, isolated); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
+    let view = builder.build_as_child(w).ok()?; attach_adblock(&view, p, ad, isolated); attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
     Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if private && url.is_empty() { priv_title(lang).into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new(), private, profile: profile.into() })
 }
 
@@ -1434,6 +1542,12 @@ fn main() {
                 return; }
             Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                 panel_js(&tabs, &popup, &js); return; }
+            Event::UserEvent(Ev::Shot(path, ok, copy)) => {
+                let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
+                if ok && !copy && !path.is_empty() { last_dl = Some(std::path::PathBuf::from(&path)); }
+                let _ = ui.evaluate_script(&format!("shotDone({}, {}, {})", json!(name), ok, copy));
+                return;
+            }
             Event::UserEvent(Ev::DlStart(name)) => { let _ = ui.evaluate_script(&format!("dlStart({})", json!(name))); return; }
             Event::UserEvent(Ev::DlDone(path, ok)) => {
                 let name = std::path::Path::new(&path).file_name().and_then(|v| v.to_str()).unwrap_or("").to_string();
@@ -1905,6 +2019,7 @@ fn main() {
                         tabs[i].err_url.clear(); tabs[i].home = true;
                         let _ = tabs[i].view.load_html(&html(HOME)); } }
                     "pip" => { if let Some(i) = web_idx { let _ = tabs[i].view.evaluate_script(PIP); } }
+                    "shot" | "shotcopy" => { if let Some(i) = cur { wake_tab(&mut tabs[i]); capture_shot(&tabs[i].view, &p, cmd == "shotcopy"); } }
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
