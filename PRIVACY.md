@@ -54,10 +54,10 @@ request metadata, under GitHub's privacy policy. No identifier, history or
 personal data is sent by SF Surf in that request.
 
 ## Children, donations
-SF Surf is a general-purpose browser, not directed at children. If optional
-donations are ever enabled, they will be handled by the payment provider
-named at that time, under its terms; SF Surf itself does not process or
-store card data.
+SF Surf is a general-purpose browser, not directed at children. Optional
+donations are handled by Stripe under its terms when you press the coffee
+button; SF Surf itself does not process or store card data, and no bank
+account details are shown in the app.
 
 ## العربية
 SF Surf بلا إعلانات، بلا تتبّع، بلا تحليلات، بلا بيع بيانات، وبلا حساب.

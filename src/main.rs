@@ -2191,7 +2191,7 @@ fn main() {
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
-                               "https://www.facebook.com", "https://github.com", "https://buymeacoffee.com", "https://www.buymeacoffee.com", "https://protonvpn.com"]
+                               "https://www.facebook.com", "https://github.com", "https://buy.stripe.com/7sY14pfrBbzf70A2ALgnK00", "https://protonvpn.com"]
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => { open = Some(arg.into()); open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
                     "search" if !arg.trim().is_empty() => { open = Some(address(arg)); open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }

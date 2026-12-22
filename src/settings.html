@@ -172,7 +172,7 @@ get tr(){return `<h2>${sfIcon('tr',24)} ${T.trH}</h2><p style="line-height:1.7">
 <p id="trMsg" style="line-height:1.7"></p>
 <b>${T.trResult}</b><div id="trOut" style="white-space:pre-wrap;line-height:1.8;margin-top:6px"></div></div>`},
 get ext(){return `<h2>${sfIcon('puzzle',24)} ${T.extH}</h2><p style="line-height:1.7">${T.extNote}</p><div id="extlist"></div>`}};
-const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
+const DONATE_URL='https://buy.stripe.com/7sY14pfrBbzf70A2ALgnK00'; // Fouad's Stripe donation link: donor chooses amount, one-time, no subscription/perks; IBAN never shown.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;send('settingspanel|'+p);document.title=(T[p]||'SF Surf')+' — SF Surf';document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.p==p));window.scrollTo(0,0);const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;pc.innerHTML=P[p];
 if(p=='vpn'){const dl=document.getElementById('vpndl');dl.innerHTML=sfIcon('download',15)+' '+T.vpnDl;

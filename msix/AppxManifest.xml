@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SF Surf MSIX template. Replace the three REPLACE_WITH_* values with the
-     exact Identity values Partner Center gives after reserving the app name.
-     Do not invent them: the Store re-signs the package with that identity,
-     which is what removes the SmartScreen "unknown publisher" warning for
-     Store installs. Version must be four parts; keep it in step with Cargo. -->
+<!-- SF Surf MSIX. Identity from Partner Center Product identity:
+     Name SFSoft.SFSurf, Publisher CN=D3F2491D-EA51-41D7-AE24-7F596257AF60,
+     PublisherDisplayName SF Soft, Store ID 9PDLX70G5S5Z.
+     The Store re-signs the package with that identity, which is what removes
+     the SmartScreen "unknown publisher" warning for Store installs.
+     Version must be four parts (revision 0 for Store); keep in step with Cargo. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="REPLACE_WITH_PACKAGE_IDENTITY_NAME"
-            Publisher="REPLACE_WITH_PUBLISHER_ID"
-            Version="0.1.32.0"
+  <Identity Name="SFSoft.SFSurf"
+            Publisher="CN=D3F2491D-EA51-41D7-AE24-7F596257AF60"
+            Version="0.1.33.0"
             ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>SF Surf</DisplayName>
-    <PublisherDisplayName>REPLACE_WITH_PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <PublisherDisplayName>SF Soft</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
