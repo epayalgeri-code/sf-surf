@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SF Surf MSIX template. Replace the three REPLACE_WITH_* values with the
+     exact Identity values Partner Center gives after reserving the app name.
+     Do not invent them: the Store re-signs the package with that identity,
+     which is what removes the SmartScreen "unknown publisher" warning for
+     Store installs. Version must be four parts; keep it in step with Cargo. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="REPLACE_WITH_PACKAGE_IDENTITY_NAME"
+            Publisher="REPLACE_WITH_PUBLISHER_ID"
+            Version="0.1.32.0"
+            ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>SF Surf</DisplayName>
+    <PublisherDisplayName>REPLACE_WITH_PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources><Resource Language="ar" /><Resource Language="fr" /><Resource Language="en" />
+    <Resource Language="zh-CN" /><Resource Language="es" /><Resource Language="de" /><Resource Language="tr" /></Resources>
+  <Applications>
+    <Application Id="SFSurf" Executable="SF-Surf.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="SF Surf"
+        Description="Light, safe, non-profit browser — no ads, no tracking, no data selling."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"
+                         Square310x310Logo="Assets\Square310x310Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <Capability Name="internetClient" />
+  </Capabilities>
+</Package>

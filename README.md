@@ -174,33 +174,28 @@ estimates (not measurements), and there is no Chromium/CEF engine yet (a light b
 
 The Microsoft Edge WebView2 Runtime is required (already present with Edge / Windows 11).
 
-### Windows SmartScreen — « Éditeur inconnu » / الناشر غير معروف
+### Premier lancement / أول تشغيل — une petite étape normale
 
-**Français :** Au premier lancement, Windows peut afficher « Windows a protégé
-votre ordinateur » et, dans *Informations complémentaires*, « Éditeur :
-inconnu ». C'est normal pour l'instant : le fichier `SF-Surf.exe` n'est **pas
-encore signé numériquement** (pas de certificat de signature de code). Les
-informations du fichier (produit « SF Surf », société « ORNBUZZ / Leonardo »,
-version) sont bien intégrées, mais elles ne remplacent pas une signature.
+**Français :** Au premier lancement, Windows demande une petite confirmation
+(SmartScreen) : c'est le comportement normal de Windows pour un nouveau
+logiciel gratuit qui n'a pas encore de certificat de signature — ce n'est pas
+un virus, et le code source complet est public ici même pour le vérifier.
 Si vous avez téléchargé SF Surf depuis le dépôt officiel
-(github.com/epayalgeri-code/sf-surf), cliquez **Informations complémentaires →
-Exécuter quand même** (*More info → Run anyway*).
-La vraie correction, plus tard : un certificat de signature de code
-(OV, EV ou Azure Trusted Signing) au nom de l'éditeur ; la réputation
-SmartScreen se construit ensuite avec les téléchargements. Aucun certificat
-n'est disponible pour le moment, et nous ne simulons pas de signature.
+(github.com/epayalgeri-code/sf-surf), cliquez simplement
+**Informations complémentaires → Exécuter quand même** (*More info → Run
+anyway*), une seule fois. Nous préparons la publication sur le Microsoft
+Store (voir `MICROSOFT-STORE.md`) : l'installation depuis le Store sera signée
+par Microsoft et cette étape disparaîtra. En attendant, nous ne simulons
+aucune signature.
 
-**العربية:** عند أول تشغيل قد يعرض Windows رسالة «Windows a protégé votre
-ordinateur» وفي *Informations complémentaires* يظهر «Éditeur : inconnu»
-(الناشر غير معروف). هذا عادي حالياً: ملف `SF-Surf.exe` **غير موقّع رقمياً
-بعد** (لا توجد شهادة توقيع كود). معلومات الملف (المنتج «SF Surf»، الشركة
-«ORNBUZZ / Leonardo»، رقم النسخة) مضمّنة فيه، لكنها لا تعوّض التوقيع.
-إذا حمّلت SF Surf من المستودع الرسمي (github.com/epayalgeri-code/sf-surf)
-اضغط **Informations complémentaires ← Exécuter quand même**
-(*More info → Run anyway*).
-الحل الحقيقي لاحقاً: شهادة توقيع كود (OV أو EV أو Azure Trusted Signing)
-باسم الناشر، وسمعة SmartScreen تُبنى بعدها مع التحميلات. لا توجد شهادة
-حالياً، ولا نمثّل أي توقيع وهمي.
+**العربية:** عند أول تشغيل يطلب Windows تأكيداً صغيراً (SmartScreen): هذا
+سلوك عادي من Windows مع أي برنامج مجاني جديد ما عندوش شهادة توقيع بعد —
+ماشي فيروس، والكود المصدري كامل وعلني هنا باش تتحقق بنفسك. إذا حمّلت
+SF Surf من المستودع الرسمي (github.com/epayalgeri-code/sf-surf) اضغط برك
+**Informations complémentaires ← Exécuter quand même** (*More info → Run
+anyway*)، مرة وحدة. رانا نجهزو النشر في Microsoft Store (شوف
+`MICROSOFT-STORE.md`): التثبيت من المتجر يكون موقّعاً من Microsoft وهذه
+الخطوة تختفي. في الانتظار، ما نمثّلو حتى توقيع وهمي.
 
 يلزم Microsoft Edge WebView2 Runtime (موجود مع Edge / Windows 11).
 
