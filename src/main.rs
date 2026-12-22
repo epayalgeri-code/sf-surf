@@ -6,7 +6,7 @@ use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, We
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String }
-const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav"];
+const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext"];
 fn settings_panel(url: &str) -> Option<&str> { url.strip_prefix("sf://settings/").filter(|p| PANELS.contains(p)) }
 // ---- VPN (0.1.23, مؤقت وبصدق) ----
 // Proton Free خدمة خارجية رسمية: SF Surf ما يستعملش سيرفرات Proton وما
@@ -671,7 +671,22 @@ fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::pa
 // باسم فيه التاريخ والوقت، ولا النسخ للحافظة بصيغة PNG. الاختصار
 // Ctrl+Shift+S أصلي عبر AcceleratorKeyPressed: المواقع ما تقدرش تطلقو
 // وحدها عبر ipc، غير ضغطة حقيقية من المستخدم ولا قائمة ⋮.
+fn known_dir(pictures: bool) -> Option<std::path::PathBuf> {
+    // المجلد الحقيقي المعروف (OneDrive يقدر يبدل بلاصة Pictures/Downloads):
+    // قبل كنا نحفظو في USERPROFILE\\Pictures والمستخدم ما يلقاش الملف.
+    use windows::Win32::UI::Shell::{FOLDERID_Downloads, FOLDERID_Pictures, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
+    unsafe {
+        let id = if pictures { &FOLDERID_Pictures } else { &FOLDERID_Downloads };
+        let p = SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None).ok()?;
+        let s = p.to_string().ok();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const core::ffi::c_void));
+        let s = s?;
+        let d = std::path::PathBuf::from(s);
+        if std::fs::create_dir_all(&d).is_ok() { Some(d) } else { None }
+    }
+}
 fn pictures_dir() -> std::path::PathBuf {
+    if let Some(d) = known_dir(true) { return d; }
     if let Some(h) = std::env::var_os("USERPROFILE") {
         let d = std::path::PathBuf::from(h).join("Pictures");
         if std::fs::create_dir_all(&d).is_ok() { return d; }
@@ -708,13 +723,15 @@ fn clipboard_png(bytes: &[u8]) -> bool {
         ok
     }
 }
-fn capture_shot(view: &WebView, proxy: &EventLoopProxy<Ev>, copy: bool) {
+fn capture_shot(view: &WebView, proxy: &EventLoopProxy<Ev>, copy: bool) { capture_shot_try(view, proxy, copy, 0) }
+fn capture_shot_try(view: &WebView, proxy: &EventLoopProxy<Ev>, copy: bool, attempt: u32) {
     use webview2_com::{CapturePreviewCompletedHandler, Microsoft::Web::WebView2::Win32::*};
     use windows::Win32::System::Com::{IStream, STREAM_SEEK_SET};
     use wry::WebViewExtWindows;
     let fail = |p: &EventLoopProxy<Ev>| { let _ = p.send_event(Ev::Shot(String::new(), false, copy)); };
     let Some(stream) = (unsafe { windows::Win32::UI::Shell::SHCreateMemStream(None) }) else { fail(proxy); return; };
     let p = proxy.clone();
+    let wv_retry = view.webview().clone();
     let stream2: IStream = stream.clone();
     let handler = CapturePreviewCompletedHandler::create(Box::new(move |hr| {
         let mut result: Option<String> = None;
@@ -744,6 +761,33 @@ fn capture_shot(view: &WebView, proxy: &EventLoopProxy<Ev>, copy: bool) {
             }
         }
         let ok = result.is_some();
+        if !ok && attempt == 0 {
+            // محاولة ثانية: CapturePreview يقدر يفشل كي التبويب يفيق من النوم
+            // ولا القائمة تسكرت في نفس اللحظة.
+            if let Some(s2) = unsafe { windows::Win32::UI::Shell::SHCreateMemStream(None) } {
+                let p2 = p.clone(); let st: IStream = s2.clone();
+                let h2 = CapturePreviewCompletedHandler::create(Box::new(move |hr2| {
+                    let mut res: Option<String> = None;
+                    if hr2.is_ok() { unsafe {
+                        let _ = st.Seek(0, STREAM_SEEK_SET, None);
+                        let mut bytes: Vec<u8> = Vec::new(); let mut buf = [0u8; 65536];
+                        loop { let mut read = 0u32;
+                            let r = st.Read(buf.as_mut_ptr() as *mut core::ffi::c_void, buf.len() as u32, Some(&mut read));
+                            if r.is_err() || read == 0 { break; }
+                            bytes.extend_from_slice(&buf[..read as usize]);
+                            if bytes.len() > 64 * 1024 * 1024 { break; } }
+                        if bytes.len() > 8 && bytes[..8] == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a] {
+                            if copy { if clipboard_png(&bytes) { res = Some(String::new()); } }
+                            else { let path = unique_path(pictures_dir().join(shot_name()));
+                                if std::fs::write(&path, &bytes).is_ok() { res = Some(path.to_string_lossy().into_owned()); } }
+                        } } }
+                    let ok2 = res.is_some();
+                    let _ = p2.send_event(Ev::Shot(res.unwrap_or_default(), ok2, copy));
+                    Ok(())
+                }));
+                if unsafe { wv_retry.CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &s2, &h2) }.is_ok() { return Ok(()); }
+            }
+        }
         let _ = p.send_event(Ev::Shot(result.unwrap_or_default(), ok, copy));
         Ok(())
     }));
@@ -773,6 +817,7 @@ fn attach_shot_key(view: &WebView, proxy: &EventLoopProxy<Ev>) {
     }
 }
 fn downloads_dir() -> std::path::PathBuf {
+    if let Some(d) = known_dir(false) { return d; }
     let d = std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join("Downloads"))
         .unwrap_or_else(std::env::temp_dir);
     let _ = std::fs::create_dir_all(&d); d
@@ -1271,8 +1316,10 @@ fn prof_slug(name: &str, profiles: &[(String, String)]) -> String {
     out
 }
 fn panel_js(tabs: &[Tab], popup: &Option<(Window, WebView)>, js: &str) {
+    // إصلاح 0.1.30: ابعث للاثنين — قبل كانت الإجابة تروح لتبويب إعدادات
+    // مخفي والقائمة المفتوحة ما يوصلها والو (prof/ext بانوا ما يخدموش).
     if let Some(t) = tabs.iter().find(|t| t.settings) { let _ = t.view.evaluate_script(js); }
-    else if let Some((_, pv)) = popup { let _ = pv.evaluate_script(js); }
+    if let Some((_, pv)) = popup { let _ = pv.evaluate_script(js); }
 }
 fn main() {
     let boot = std::time::Instant::now();
@@ -1889,7 +1936,7 @@ fn main() {
                             panel_js(&tabs, &popup, &format!("setExt({})", json!(ext)));
                         } }
                     "profget" => { panel_js(&tabs, &popup, &prof_js(&profiles, &cur_prof)); }
-                    "profnew" => { let name: String = arg.trim().chars().take(32).collect();
+                    "profnew" => { let name: String = arg.trim().replace('|', " ").chars().take(32).collect::<String>().trim().to_string();
                         if !name.is_empty() && profiles.len() < 12 {
                             let id = prof_slug(&name, &profiles);
                             profiles.push((id.clone(), name));
@@ -2019,7 +2066,7 @@ fn main() {
                         tabs[i].err_url.clear(); tabs[i].home = true;
                         let _ = tabs[i].view.load_html(&html(HOME)); } }
                     "pip" => { if let Some(i) = web_idx { let _ = tabs[i].view.evaluate_script(PIP); } }
-                    "shot" | "shotcopy" => { if let Some(i) = cur { wake_tab(&mut tabs[i]); capture_shot(&tabs[i].view, &p, cmd == "shotcopy"); } }
+                    "shot" | "shotcopy" => { if let Some(i) = web_idx { wake_tab(&mut tabs[i]); let _ = tabs[i].view.set_visible(true); let _ = tabs[i].view.focus(); capture_shot(&tabs[i].view, &p, cmd == "shotcopy"); } else { let _ = p.send_event(Ev::Shot(String::new(), false, cmd == "shotcopy")); } }
                     // Raccourcis page d'accueil/assistant uniquement : hôtes connus.
                     "open" if ["https://www.google.com", "https://www.youtube.com", "https://www.bing.com",
                                "https://ar.wikipedia.org", "https://www.wikipedia.org", "https://ornbuzz.com",
