@@ -112,6 +112,30 @@ fn window_icon() -> Option<tao::window::Icon> {
     } }
     tao::window::Icon::from_rgba(rgba, n as u32, n as u32).ok()
 }
+
+// ---- إضافات مدمجة مراقبة (0.1.28): فؤاد سمح بالإضافات، بصح ماشي متجر
+// كروم أعمى — WebView2 ما يدعمش إضافات كروم أصلاً، والإضافات الخارجية
+// تقدر تجمع البيانات. الحل الصادق: وحدات مدمجة نتحكمو فيها، كل وحدة
+// تعلن أذوناتها (وصول للصفحة/بلا شبكة/تخزين المفتاح محلياً برك)،
+// مطفية افتراضياً، بلا جمع بيانات وبلا طلبات شبكة من عندها.
+const EXT_IDS: &[&str] = &["cleanlinks", "autoplay", "noimages"];
+const EXT_SCRIPT: &str = r#"
+(()=>{if(window.__sfExt)return;window.__sfExt=1;const on=new Set(window.__ext||[]);
+let interacted=false;addEventListener('pointerdown',()=>interacted=true,true);
+addEventListener('keydown',()=>interacted=true,true);
+function clean(){try{const u=new URL(location.href);let ch=false;
+for(const k of[...u.searchParams.keys()])if(/^(utm_|fbclid|gclid|msclkid|mc_eid|igshid|yclid)/.test(k)){u.searchParams.delete(k);ch=true}
+if(ch)history.replaceState(null,'',u)}catch(e){}}
+function apply(){if(on.has('cleanlinks'))clean();
+let st=document.getElementById('sf-noimg');
+if(on.has('noimages')){if(!st){st=document.createElement('style');st.id='sf-noimg';
+st.textContent='img,video{visibility:hidden!important}';(document.head||document.documentElement).append(st)}}
+else if(st)st.remove()}
+addEventListener('play',e=>{if(on.has('autoplay')&&!interacted&&e.target&&e.target.pause){try{e.target.pause()}catch(x){}}},true);
+window.__extSet=(id,v)=>{v?on.add(id):on.delete(id);apply()};
+if(document.readyState=='loading')addEventListener('DOMContentLoaded',apply);else apply();
+})();
+"#;
 const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='f'?'findopen':(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
@@ -132,7 +156,7 @@ const AD_HOSTS: &[&str] = &["doubleclick.net","googlesyndication.com","googleads
 struct Rule { score: f32, hits: u64, last: u64, reported: bool }
 struct AdState { on: bool, white: std::collections::HashSet<String>, count: u64, page_host: String,
     learn: bool, rules: std::collections::HashMap<String, Rule>, learned_blocked: u64, pending_report: u64,
-    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64, yt: bool, guard: bool }
+    ck_block: bool, ck_clear_close: bool, ck_white: std::collections::HashSet<String>, ck_stripped: u64, yt: bool, guard: bool, ext: Vec<String> }
 type SharedAd = std::sync::Arc<std::sync::Mutex<AdState>>;
 fn host_of(url: &str) -> String { url.split("://").nth(1).unwrap_or(url).split(['/', ':', '?', '#']).next().unwrap_or("").to_lowercase() }
 fn is_ad(url: &str) -> bool { let h = host_of(url); AD_HOSTS.iter().any(|a| h == a.trim_end_matches('.') || h.ends_with(&format!(".{}", a.trim_end_matches('.'))) || url.contains(a)) }
@@ -738,10 +762,10 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
     // bloquait le thread UI pour toujours (0.1.4 : « يفتح بس يقعد معلق »).
-    let (ad_on, ad_white, yt_on, guard_on) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>(), st.yt, st.guard) };
+    let (ad_on, ad_white, yt_on, guard_on, ext_on) = { let st = ad.lock().unwrap(); (st.on, st.white.iter().cloned().collect::<Vec<_>>(), st.yt, st.guard, st.ext.clone()) };
     let panel = settings_panel(url).unwrap_or("");
     let is_settings = !panel.is_empty();
-    let init = format!("window.__private={private};window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__guardOn={guard_on};window.__adWhite={};{KEYS}{}", json!(ad_white), if is_settings { String::new() } else { format!("{AD_SCRIPT}{GUARD_SCRIPT}") });
+    let init = format!("window.__private={private};window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__guardOn={guard_on};window.__adWhite={};window.__ext={};{KEYS}{}", json!(ad_white), json!(ext_on), if is_settings { String::new() } else { format!("{AD_SCRIPT}{GUARD_SCRIPT}{EXT_SCRIPT}") });
     let isolated = private || !profile.is_empty();
     let mut builder = WebViewBuilder::new_with_web_context(ctx)
         .with_incognito(private)
@@ -1199,7 +1223,8 @@ fn main() {
         on: ad_lines.next().map(|v| v != "off").unwrap_or(true),
         white: ad_lines.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect(),
         count: 0, page_host: String::new(), learn: learn_on, rules, learned_blocked: 0, pending_report: 0,
-        ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved, guard: guard_on_saved }));
+        ck_block, ck_clear_close, ck_white, ck_stripped: 0, yt: yt_on_saved, guard: guard_on_saved,
+        ext: std::fs::read_to_string(dir.join("ext.txt")).unwrap_or_default().lines().map(|v| v.trim().to_string()).filter(|v| EXT_IDS.contains(&v.as_str())).collect() }));
     let perm_file = dir.join("permissions.txt");
     let mut perm_rules: std::collections::HashMap<(String, String), bool> = std::collections::HashMap::new();
     for line in std::fs::read_to_string(&perm_file).unwrap_or_default().lines() {
@@ -1737,6 +1762,18 @@ fn main() {
                             let _ = t.view.evaluate_script(&format!("show('{panel}')"));
                         } else { open = Some(arg.into()); }
                     }
+                    "extget" => { let ext = ad.lock().unwrap().ext.clone();
+                        panel_js(&tabs, &popup, &format!("setExt({})", json!(ext))); }
+                    "exttoggle" => { if EXT_IDS.contains(&arg) {
+                            let (ext, on) = { let mut st = ad.lock().unwrap();
+                                if let Some(i) = st.ext.iter().position(|e| e == arg) { st.ext.remove(i); }
+                                else { st.ext.push(arg.into()); }
+                                (st.ext.clone(), st.ext.iter().any(|e| e == arg)) };
+                            let _ = std::fs::create_dir_all(&dir);
+                            let _ = std::fs::write(dir.join("ext.txt"), ext.join("\n"));
+                            for t in &tabs { if !t.settings { let _ = t.view.evaluate_script(&format!("window.__extSet&&__extSet({},{on})", json!(arg))); } }
+                            panel_js(&tabs, &popup, &format!("setExt({})", json!(ext)));
+                        } }
                     "profget" => { panel_js(&tabs, &popup, &prof_js(&profiles, &cur_prof)); }
                     "profnew" => { let name: String = arg.trim().chars().take(32).collect();
                         if !name.is_empty() && profiles.len() < 12 {

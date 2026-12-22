@@ -68,6 +68,7 @@ html.dark .grp{color:#4ade9e}html.dark #menu{scrollbar-color:#2a4436 transparent
 <button class="pb" data-p="prof"><span class="ic" data-icon="user" data-size="20"></span><span class="tx"><b data-k="prof">البروفايلات</b><small data-k="profD">حسابات معزولة، افتح بزاف مع بعض</small></span><span class="ar">‹</span></button>
 <button class="pb alt" data-p="fav"><span class="ic" data-icon="star" data-size="20"></span><span class="tx"><b data-k="fav">المفضلة</b><small data-k="favD">مواقعك المحفوظة، محلياً فقط</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
+<button class="pb" data-p="ext"><span class="ic" data-icon="puzzle" data-size="20"></span><span class="tx"><b data-k="ext">الإضافات المدمجة</b><small data-k="extD">وحدات مراقبة، بلا جمع بيانات</small></span><span class="ar">‹</span></button>
 <button class="pb" id="findb"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="find">بحث في الصفحة</b><small>Ctrl+F</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <div class="pb" id="zoomb" style="cursor:default"><span class="ic" data-icon="search" data-size="20"></span><span class="tx"><b data-k="zoom">التكبير</b><small>Ctrl + / − / 0</small></span><button id="pzout" data-icon="minus" data-size="15" style="border-radius:999px;padding:4px 9px"></button><button id="pzreset" style="border-radius:999px;padding:4px 9px;font-weight:700">100%</button><button id="pzin" data-icon="plus" data-size="15" style="border-radius:999px;padding:4px 9px"></button></div>
@@ -105,7 +106,7 @@ let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
 // تنظيم القائمة (0.1.26): مجموعات + تمرير داخل القائمة، عائمة فوق الصفحة.
-(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['findb','zoomb','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
+(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['ext','findb','zoomb','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
 const ttl=menu.querySelector('.ttl');menu.querySelectorAll('.sep').forEach(e=>e.remove());
 for(const [k,ids] of G){const h=document.createElement('div');h.className='grp';h.dataset.k=k;h.textContent=k;menu.append(h);
 for(const id of ids){const el=document.getElementById(id)||menu.querySelector('[data-p="'+id+'"]');if(el)menu.append(el)}}
@@ -174,7 +175,8 @@ get open(){return `<h2>${sfIcon('info',24)} ${T.openH}</h2><div class="grid">
 <div class="card"><b>${T.openPromise}</b><ul><li>${T.open1}</li><li>${T.open2}</li><li>${T.open3}</li></ul></div>
 <div class="card"><b>${T.openTerms}</b><ul><li>${T.openT1}</li><li>${T.openT2}</li><li>${T.openT3}</li></ul></div></div><div class="card" style="margin-top:8px;text-align:center"><p style="line-height:1.7">${T.coffeeNote}</p><button class="big" id="coffee">${sfIcon('coffee',17)} ${T.coffee}</button><p id="coffeemsg"></p></div><div style="text-align:center;padding:14px 0 4px;opacity:.85"><svg width="190" height="44" viewBox="0 0 2150 500" aria-label="SF Surf"><path d="M380 20 C265 20 175 85 178 175 C180 255 260 305 345 335 C390 350 388 388 345 388 L165 388 L70 480 L415 480 C520 480 575 415 558 335 C543 262 462 218 398 190 C355 171 362 125 420 103 C465 86 515 80 560 84 C520 38 455 20 380 20 Z" fill="#111"/><path d="M775 20 L995 20 L905 150 L680 150 C638 150 632 200 678 200 L852 200 L788 322 L652 322 C660 395 618 462 528 480 C582 408 590 338 565 272 C540 205 478 160 505 95 C532 42 640 20 775 20 Z" fill="#111"/><text x="1050" y="345" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700" fill="#111">SF Surf</text></svg></div>`},
 get prof(){return `<h2>${sfIcon('user',24)} ${T.profH}</h2><p style="line-height:1.7">${T.profNote}</p><div id="proflist"></div>
-<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input id="profname" maxlength="32" style="flex:1;min-width:160px;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="big" id="profcreate"></button></div>`}};
+<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input id="profname" maxlength="32" style="flex:1;min-width:160px;border:1px solid #d8e5dd;border-radius:999px;padding:8px 14px"><button class="big" id="profcreate"></button></div>`},
+get ext(){return `<h2>${sfIcon('puzzle',24)} ${T.extH}</h2><p style="line-height:1.7">${T.extNote}</p><div id="extlist"></div>`}};
 const DONATE_URL=''; // TODO Leonardo: paste your Buy Me a Coffee link here when the account exists. Empty = button shows 'coming soon', no invented account.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
 function show(p){curPanel=p;const oldChat=document.getElementById('chat');if(oldChat)chatHTML=oldChat.innerHTML;const oldAsk=document.getElementById('ask');if(oldAsk)askVal=oldAsk.value;menu.style.display='none';pc.innerHTML=P[p];
@@ -224,6 +226,7 @@ const bf=document.getElementById('dlfolder');bf.innerHTML=sfIcon('folder',16)+' 
 const bs=document.getElementById('dlshow');bs.textContent=T.showInFolder;bs.onclick=()=>send('dlshow');
 const bo=document.getElementById('dlfile');bo.textContent=T.openFile;bo.onclick=()=>send('dlfile')}
 if(p=='prof'){send('profget')}
+if(p=='ext'){send('extget')}
 if(p=='hist'){const q=document.getElementById('hq');q.placeholder=T.histSearch;q.oninput=renderHist;
 const c=document.getElementById('hclear');c.textContent=T.clearAll;c.onclick=()=>{HIST=[];renderHist();send('histclear')};
 send('histget');renderHist()}
@@ -260,6 +263,17 @@ row('',T.profDefault);(list||[]).forEach(p=>row(p.id,p.name));
 const inp=document.getElementById('profname');if(inp)inp.placeholder=T.profNewPh;
 const cb=document.getElementById('profcreate');if(cb){cb.textContent=T.profCreate;
 cb.onclick=()=>{const n=inp.value.trim();if(n){send('profnew|'+n);inp.value=''}}}}
+function setExt(list){const box=document.getElementById('extlist');if(!box)return;box.textContent='';
+const M=[['cleanlinks',T.extClean,T.extCleanD],['autoplay',T.extAuto,T.extAutoD],['noimages',T.extImg,T.extImgD]];
+for(const [id,name,desc] of M){const on=(list||[]).includes(id);
+const d=document.createElement('div');d.className='card';d.style.marginBottom='8px';
+const b=document.createElement('b');b.textContent=name;
+const tag=document.createElement('span');tag.className='tag '+(on?'real':'sim');tag.textContent=on?T.adOn:T.adOff;tag.style.marginInlineStart='6px';
+const p=document.createElement('p');p.textContent=desc;
+const perm=document.createElement('p');const sm=document.createElement('small');sm.textContent=T.extPerm;perm.append(sm);
+const btn=document.createElement('button');btn.className='chip';btn.textContent=on?T.adOff:T.adOn;
+btn.onclick=()=>send('exttoggle|'+id);
+d.append(b,tag,p,perm,btn);box.append(d)}}
 function setHistory(h){HIST=h||[];if(document.getElementById('hlist'))renderHist()}
 function renderHist(){const box=document.getElementById('hlist');if(!box)return;const q=(document.getElementById('hq').value||'').toLowerCase();
 box.textContent='';const today=new Date().toDateString();let last='';
