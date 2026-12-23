@@ -1552,7 +1552,8 @@ fn api_request(cfg: &serde_json::Value, provider: &str, messages: &serde_json::V
     for h in &headers { config += &format!("header = \"{}\"\n", api_curl_escape(h)); }
     config += &format!("data = \"{}\"\n", api_curl_escape(&body.to_string()));
     use std::io::Write;
-    let mut child = std::process::Command::new("curl.exe")
+    // بلا نافذة CMD أبداً (0.1.38): كل شيء في الخلفية، المستعمل ما يشوف والو.
+    let mut child = no_window(&mut std::process::Command::new("curl.exe"))
         .args(["-sS", "--connect-timeout", "10", "--max-time", "30", "-K", "-", "-w", "\n%{http_code}"])
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
         .spawn().map_err(|_| "net".to_string())?;
