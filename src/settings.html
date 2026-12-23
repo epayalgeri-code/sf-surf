@@ -362,26 +362,27 @@ function endSessions(){if(confirm(T.endConfirm))document.getElementById('endmsg'
 const SITES={'يوتيوب':'https://www.youtube.com','youtube':'https://www.youtube.com','غوغل':'https://www.google.com','google':'https://www.google.com','بينغ':'https://www.bing.com','bing':'https://www.bing.com','ويكيبيديا':'https://ar.wikipedia.org','wikipedia':'https://www.wikipedia.org','ornbuzz':'https://ornbuzz.com','فيسبوك':'https://www.facebook.com','facebook':'https://www.facebook.com','جيتهاب':'https://github.com','github':'https://github.com','谷歌':'https://www.google.com','维基百科':'https://zh.wikipedia.org','wikipédia':'https://fr.wikipedia.org','wikipedia es':'https://es.wikipedia.org'};
 let pageWait=null;
 const PROVS={
-anthropic:{name:'Muse (Anthropic)',model:'claude-3-5-sonnet-latest',keyUrl:'https://console.anthropic.com/settings/keys',stepsK:'stepsAnthropic'},
-gemini:{name:'Gemini (Google)',model:'gemini-2.0-flash',keyUrl:'https://aistudio.google.com/apikey',stepsK:'stepsGemini'},
-openai:{name:'ChatGPT (OpenAI)',model:'gpt-4o-mini',keyUrl:'https://platform.openai.com/api-keys',stepsK:'stepsOpenai'},
+anthropic:{name:'Muse (Anthropic)',model:'claude-sonnet-5-5',keyUrl:'https://console.anthropic.com/settings/keys',stepsK:'stepsAnthropic'},
+gemini:{name:'Gemini (Google)',model:'gemini-3.5-flash-lite',keyUrl:'https://aistudio.google.com/apikey',stepsK:'stepsGemini'},
+openai:{name:'ChatGPT (OpenAI)',model:'gpt-5.4-mini',keyUrl:'https://platform.openai.com/api-keys',stepsK:'stepsOpenai'},
 custom:{name:'Custom',model:'',keyUrl:'',stepsK:'stepsCustom'}};
 function provName(p){return p=='custom'?T.customProv:PROVS[p].name}
 let provSel='anthropic';
 let apiState={active:'anthropic',providers:{}},apiSeq=0,testSeq=0,testTimer=null;const apiWait={};
+const RETIRED_MODELS={'claude-3-5-sonnet-latest':'claude-sonnet-5-5','claude-sonnet-4-5':'claude-sonnet-5-5','gemini-2.0-flash':'gemini-3.5-flash-lite','gemini-1.5-flash':'gemini-3.5-flash-lite','gemini-2.5-flash':'gemini-3.5-flash-lite','gpt-4o-mini':'gpt-5.4-mini','gpt-5-mini':'gpt-5.4-mini','gpt-5-nano':'gpt-5.4-mini'};const fixModel=m=>RETIRED_MODELS[m]||m;
 function apiCfg(){const p=apiState.active||provSel,v=(apiState.providers||{})[p]||{};return{provider:p,key:v.saved?'saved':'',model:v.model||'',base:v.base||''}}
 function apiChat(messages){return new Promise((res,rej)=>{const id=++apiSeq;apiWait[id]={res,rej};send('apichat|'+JSON.stringify({id,messages}));setTimeout(()=>{if(apiWait[id]){delete apiWait[id];rej(new Error('net'))}},45000)})}
-function apiErrText(e){const c=String(e&&e.message||e||'net');if(c.startsWith('http:'))return T.apiErrHttp.replace('{code}',c.slice(5));if(c=='nomodel')return T.apiErrNoModel;if(c=='badbase')return T.apiErrBadBase;if(c=='nokey')return T.pasteFirst;return T.apiErrNet}
+function apiErrText(e){const c=String(e&&e.message||e||'net');if(c=='http:404')return T.apiErr404;if(c=='http:401'||c=='http:403')return T.apiErr401;if(c=='http:429')return T.apiErr429;if(c.startsWith('http:'))return T.apiErrHttp.replace('{code}',c.slice(5));if(c=='nomodel')return T.apiErrNoModel;if(c=='badbase')return T.apiErrBadBase;if(c=='nokey')return T.pasteFirst;return T.apiErrNet}
 function apiStatusText(v){if(!v||!v.saved)return T.apiNotConnected;return v.status=='connected'?T.apiConnected:v.status=='error'?T.apiErrorState:T.apiUntested}
 function renderApiState(){const box=document.getElementById('apiState');const mode=document.getElementById('botmode');const act=(apiState.providers||{})[apiState.active]||{};
 if(mode){mode.textContent=act.saved?T.modeAi.replace('{name}',provName(apiState.active)):T.modeLocal;mode.className='tag '+(act.saved?'real':'sim')}
-const stl=document.getElementById('apiStatus');if(stl){const a2=(apiState.providers||{})[apiState.active]||{};stl.textContent=provName(apiState.active)+' — '+(a2.saved?T.apiKeySaved.replace('{masked}',a2.masked||'••••'):T.apiNoKey)+' — '+apiStatusText(a2)+' — '+(apiState.storage&&apiState.storage!='ok'?T.apiStorageFail:T.apiStorageOk);stl.style.color=apiState.storage&&apiState.storage!='ok'?'#d2203a':''}
+const stl=document.getElementById('apiStatus');if(stl){const a2=(apiState.providers||{})[apiState.active]||{};stl.textContent=provName(apiState.active)+' · '+(a2.model||PROVS[apiState.active].model||'')+' — '+(a2.saved?T.apiKeySaved.replace('{masked}',a2.masked||'••••'):T.apiNoKey)+' — '+apiStatusText(a2)+' — '+(apiState.storage&&apiState.storage!='ok'?T.apiStorageFail:T.apiStorageOk);stl.style.color=apiState.storage&&apiState.storage!='ok'?'#d2203a':''}
 if(!box)return;box.textContent='';Object.keys(PROVS).forEach(p=>{const v=(apiState.providers||{})[p]||{};const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px dashed #d8e5dd';
 const b=document.createElement('b');b.textContent=provName(p);const k=document.createElement('span');k.textContent=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.apiNoKey;
 const st=document.createElement('span');st.className='tag '+(v.status=='connected'?'real':'sim');st.textContent=apiStatusText(v);row.append(b,k,st);box.append(row)});
 const v=(apiState.providers||{})[provSel]||{};const key=document.getElementById('apiKey');if(key&&document.activeElement!=key){key.value='';key.placeholder=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.keyPh}
 const base=document.getElementById('apiBase');if(base&&document.activeElement!=base)base.value=v.base||'';
-const model=document.getElementById('apiModel');if(model&&document.activeElement!=model)model.value=v.model||PROVS[provSel].model||''}
+const model=document.getElementById('apiModel');if(model&&document.activeElement!=model)model.value=fixModel(v.model||PROVS[provSel].model||'')}
 let legacyTried=false;function migrateLegacy(){if(legacyTried)return;legacyTried=true;try{const raw=localStorage.getItem('sfapi');if(!raw)return;const v=JSON.parse(raw);const prov=v&&PROVS[v.provider]?v.provider:null;const key=v&&typeof v.key=='string'?v.key.trim():'';if(prov&&key&&!((apiState.providers||{})[prov]||{}).saved){send('apisave|'+JSON.stringify({provider:prov,key,model:String(v.model||''),base:String(v.base||'')}))}localStorage.removeItem('sfapi')}catch(e){}}
 function setApiState(s){if(s)apiState=s;migrateLegacy();const typed=document.getElementById('apiKey');if(apiState.active&&PROVS[apiState.active]&&document.getElementById('provRow')&&apiState.active!=provSel&&!(typed&&typed.value))showProv(apiState.active)
 renderApiState();const msg=document.getElementById('apiMsg');if(msg&&apiState.msg){const p=apiState.msgProvider||apiState.active;
@@ -399,7 +400,7 @@ document.getElementById('provSteps').innerHTML='<b>'+provName(p)+'</b><br>'+T[P.
 (P.keyUrl?' <button class="chip" id="keyPage">'+T.keyPage+'</button>':'');
 const kp=document.getElementById('keyPage');if(kp)kp.onclick=()=>send('ext|'+P.keyUrl);
 document.getElementById('apiBase').style.display=p=='custom'?'block':'none';
-const m=document.getElementById('apiModel');const sv=(apiState.providers||{})[p]||{};m.value=sv.model||P.model;const bs=document.getElementById('apiBase');if(bs)bs.value=sv.base||'';const ky=document.getElementById('apiKey');if(ky){ky.value='';ky.placeholder=sv.saved?T.apiKeySaved.replace('{masked}',sv.masked||'••••'):T.keyPh}renderApiState()}
+const m=document.getElementById('apiModel');const sv=(apiState.providers||{})[p]||{};m.value=fixModel(sv.model||P.model);const bs=document.getElementById('apiBase');if(bs)bs.value=sv.base||'';const ky=document.getElementById('apiKey');if(ky){ky.value='';ky.placeholder=sv.saved?T.apiKeySaved.replace('{masked}',sv.masked||'••••'):T.keyPh}renderApiState()}
 const SYS=()=>({role:'system',content:T.sysPrompt});
 function localSummary(text){const sents=text.replace(/\s+/g,' ').split(/(?<=[.!؟?。])\s+/).filter(x=>x.length>40&&x.length<400);
 if(sents.length<3)return text.slice(0,600);

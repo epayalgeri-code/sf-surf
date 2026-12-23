@@ -1430,7 +1430,18 @@ fn api_sanitize(mut v: serde_json::Value) -> serde_json::Value {
         let src = v.pointer(&format!("/providers/{name}")).cloned().unwrap_or(json!({}));
         let get = |k: &str, max: usize| src.get(k).and_then(|x| x.as_str()).unwrap_or("").trim().chars().take(max).collect::<String>();
         let status = src.get("status").and_then(|x| x.as_str()).filter(|x| ["connected", "error", "untested"].contains(x)).unwrap_or("untested");
-        provs.insert(name.to_string(), json!({"key": get("key", 512), "model": get("model", 128), "base": get("base", 256), "status": status}));
+        // إصلاح 0.1.37: النماذج الافتراضية القديمة تقاعدت وترجع HTTP 404
+        // (فؤاد شافها). نهاجرو غير الافتراضيات المعروفة المتقاعدة، ماشي
+        // اختيارات المستخدم الأخرى.
+        let model0 = get("model", 128);
+        let model = match (*name, model0.as_str()) {
+            ("anthropic", "claude-3-5-sonnet-latest") | ("anthropic", "claude-3-5-sonnet-20241022")
+            | ("anthropic", "claude-sonnet-4-5") | ("anthropic", "claude-sonnet-4-5-20250929") => "claude-sonnet-5-5".to_string(),
+            ("gemini", "gemini-2.0-flash") | ("gemini", "gemini-1.5-flash") | ("gemini", "gemini-2.5-flash") => "gemini-3.5-flash-lite".to_string(),
+            ("openai", "gpt-4o-mini") | ("openai", "gpt-5-mini") | ("openai", "gpt-5-nano") => "gpt-5.4-mini".to_string(),
+            _ => model0,
+        };
+        provs.insert(name.to_string(), json!({"key": get("key", 512), "model": model, "base": get("base", 256), "status": status}));
     }
     json!({"active": active, "providers": provs})
 }
@@ -1503,7 +1514,7 @@ fn api_request(cfg: &serde_json::Value, provider: &str, messages: &serde_json::V
     let src = cfg.pointer(&format!("/providers/{provider}")).cloned().unwrap_or(json!({}));
     let key = src.get("key").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
     if key.is_empty() { return Err("nokey".into()); }
-    let default_model = match provider { "anthropic" => "claude-3-5-sonnet-latest", "gemini" => "gemini-2.0-flash", "openai" => "gpt-4o-mini", _ => "" };
+    let default_model = match provider { "anthropic" => "claude-sonnet-5-5", "gemini" => "gemini-3.5-flash-lite", "openai" => "gpt-5.4-mini", _ => "" };
     let model = { let m = src.get("model").and_then(|x| x.as_str()).unwrap_or("").trim(); if m.is_empty() { default_model } else { m } }.to_string();
     if model.is_empty() { return Err("nomodel".into()); }
     let msgs: Vec<serde_json::Value> = messages.as_array().cloned().unwrap_or_default().into_iter().take(24)
