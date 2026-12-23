@@ -412,9 +412,11 @@ const css=(YT?'':'.ad-slot,.adsbygoogle,ins.adsbygoogle,[id^="google_ads"],[clas
 let saved=null;
 function ytTick(){const player=document.querySelector('#movie_player,.html5-video-player');
 const v=player?player.querySelector('video'):document.querySelector('video');
-document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button,button[class*="ytp-ad-skip"],[id^="skip-button"],.ytp-ad-skip-button-container button').forEach(b=>{
+let adState0=false;try{adState0=!!player&&typeof player.getAdState==='function'&&player.getAdState()===1}catch(e){}
+const adNow=player&&(adState0||player.classList.contains('ad-showing')||player.classList.contains('ad-interrupting'));
+if(adNow)document.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button,button[class*="ytp-ad-skip"],[id^="skip-button"],.ytp-ad-skip-button-container button').forEach(b=>{
 try{if(!b.disabled)b.click()}catch(e){}});
-document.querySelectorAll('.ytp-ad-overlay-close-button,.ytp-ad-overlay-close-container button').forEach(b=>{try{b.click()}catch(e){}});
+if(adNow)document.querySelectorAll('.ytp-ad-overlay-close-button,.ytp-ad-overlay-close-container button').forEach(b=>{try{b.click()}catch(e){}});
 // نافذة "مانع الإعلانات" تاع يوتيوب: نخفيها ونعاودو التشغيل
 document.querySelectorAll('ytd-enforcement-message-view-model').forEach(el=>{
 try{const d=el.closest('tp-yt-paper-dialog')||el;d.style.setProperty('display','none','important');
@@ -426,18 +428,21 @@ if(adShowing&&v){if(!saved)saved={muted:v.muted,rate:v.playbackRate,vol:v.volume
 try{v.muted=true;if(v.playbackRate<16)v.playbackRate=16;
 if(isFinite(v.duration)&&v.duration>0&&v.currentTime<v.duration-0.3)v.currentTime=v.duration-0.2}catch(e){}}
 else if(saved&&v){try{v.muted=saved.muted;v.volume=saved.vol;v.playbackRate=saved.rate||1;if(player&&player.setVolume)player.setVolume(Math.round((saved.vol||1)*100));if(player&&!saved.muted&&player.unMute)player.unMute()}catch(e){}saved=null}}
-function tick(){if(!active())return;
+function tick(){if(document.hidden||!active())return;
 try{if(!document.getElementById('sf-ad-css')){const st=document.createElement('style');st.id='sf-ad-css';st.textContent=css;(document.head||document.documentElement).appendChild(st)}}catch(e){}
 if(YT){try{ytTick()}catch(e){}return}
 try{const kw=/(^|[-_ ])(ad|ads|advert|advertisement|sponsor|sponsored|popunder)([-_ ]|$)/i;
 const sizes=[[728,90],[300,250],[336,280],[160,600],[468,60],[320,50],[970,250]];
 let n=0;document.querySelectorAll('iframe,ins').forEach(el=>{if(n++>120)return;
-const r=el.getBoundingClientRect();let host='';try{host=new URL(el.src||'',location.href).hostname}catch(e){}
-const third=host&&host!==location.hostname;
+if(el.dataset.sfAdDone)return;
+const hint=String(el.className||'')+' '+(el.id||'')+' '+(el.src||'');
+if(!kw.test(hint))return;
+let host='';try{host=new URL(el.src||'',location.href).hostname}catch(e){}
+if(!host||host===location.hostname)return;
+const r=el.getBoundingClientRect();
 const std=sizes.some(s=>Math.abs(r.width-s[0])<8&&Math.abs(r.height-s[1])<8);
-if(third&&std&&(kw.test(String(el.className||'')+' '+(el.id||''))||kw.test(el.src||'')))
-el.style.setProperty('display','none','important')})}catch(e){}}
-setInterval(tick,YT?100:700);document.addEventListener('DOMContentLoaded',tick);tick()})();
+if(std){el.dataset.sfAdDone='1';el.style.setProperty('display','none','important')}})}catch(e){}}
+setInterval(tick,YT?250:1500);document.addEventListener('DOMContentLoaded',tick);tick()})();
 "#;
 fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd, private: bool) {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, WebResourceRequestedEventHandler, take_pwstr};
@@ -452,43 +457,38 @@ fn attach_adblock(view: &WebView, proxy: &EventLoopProxy<Ev>, ad: SharedAd, priv
             let uri = { let mut u = PWSTR::null(); args.Request()?.Uri(&mut u)?; take_pwstr(u) };
             let ctx = { let mut c = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                 let _ = args.ResourceContext(&mut c); c.0 };
-            // حماية الكوكيز: لا نرسل Cookie لطلبات الطرف الثالث (اختياري،
-            // القائمة البيضاء تفوز). الكوكي قد يُخزَّن لكنه لا يُرسَل أبداً
-            // لطرف ثالث، فلا تتبع عبر المواقع.
-            {
-                let strip = match ad.try_lock() { Ok(mut st) => {
-                    let host = host_of(&uri);
-                    let third = ctx != 1 && !st.page_host.is_empty() && !host.is_empty()
-                        && registrable(&host) != registrable(&st.page_host);
-                    if st.ck_block && third && !st.ck_white.contains(&st.page_host)
-                        && !st.ck_white.contains(&host) { st.ck_stripped += 1; true } else { false }
-                }, Err(_) => false };
-                if strip {
-                    if let Ok(req) = args.Request() {
-                        if let Ok(headers) = req.Headers() {
-                            let _ = headers.RemoveHeader(&windows_core::HSTRING::from("Cookie"));
-                        }
-                    }
-                }
-            }
-            // try_lock : ne jamais bloquer le thread ressources de WebView2 ;
-            // en cas de contention on laisse passer la requête.
-            let blocked = match ad.try_lock() { Ok(mut st) => {
-                if !st.on || st.white.contains(&st.page_host) { false }
-                else if is_yt_host(&st.page_host) && !st.yt { false } // مفتاح يوتيوب مطفي: اختيار المستخدم
+            // قفل واحد وفحص مبكر (0.1.38 خفة): طلبات الصفحة نفسها تمر
+            // بلا حسابات، والكوكي/الحجب في نفس القفل بلا host مكرر.
+            let (strip, blocked) = match ad.try_lock() { Ok(mut st) => {
+                if !st.on && !st.ck_block { (false, false) } else {
+                let host = host_of(&uri);
+                let same = host.is_empty() || host == st.page_host;
+                let strip = st.ck_block && ctx != 1 && !same && !st.page_host.is_empty()
+                    && registrable(&host) != registrable(&st.page_host)
+                    && !st.ck_white.contains(&st.page_host) && !st.ck_white.contains(&host);
+                if strip { st.ck_stripped += 1; }
+                let blocked = if !st.on || st.white.contains(&st.page_host) { false }
+                else if is_yt_host(&st.page_host) && !st.yt { false }
                 else if is_ad(&uri) || (st.yt && is_yt_ad(&uri)) { st.count += 1; true }
-                else if ctx == 1 { false } // تنقّل رئيسي: لا حجب بالاشتباه
+                else if ctx == 1 || same { false }
                 else {
-                    let host = host_of(&uri);
                     let learned = st.rules.get(&host).map(|r| r.score >= LEARN_BLOCK).unwrap_or(false);
-                    if learned && host != st.page_host { st.count += 1; st.learned_blocked += 1; true }
+                    if learned { st.count += 1; st.learned_blocked += 1; true }
                     else {
                         let sc = ad_score(&uri, &st.page_host.clone(), ctx);
                         if sc >= HEUR_BLOCK { st.count += 1; if !private { learn_observe(&mut st, &host, sc); } true }
                         else { if !private { learn_observe(&mut st, &host, sc); } false }
                     }
-                } },
-                Err(_) => false };
+                };
+                (strip, blocked) }
+            }, Err(_) => (false, false) };
+            if strip {
+                if let Ok(req) = args.Request() {
+                    if let Ok(headers) = req.Headers() {
+                        let _ = headers.RemoveHeader(&windows_core::HSTRING::from("Cookie"));
+                    }
+                }
+            }
             if blocked {
                 if let Ok(resp) = env.CreateWebResourceResponse(None, 403, &windows_core::HSTRING::from("Blocked"), &windows_core::HSTRING::from("")) {
                     let _ = args.SetResponse(&resp);
@@ -747,14 +747,17 @@ fn apply_color_scheme(view: &WebView, dark: bool) {
     }
 }
 fn bg(dark: bool) -> (u8, u8, u8, u8) { if dark { (13, 23, 18, 255) } else { (255, 255, 255, 255) } }
-fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::path::Path, on: bool) {
+fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::path::Path, on: bool, cache: &mut String) {
     if !on { return; }
     let mut urls: Vec<String> = vec![]; let mut act = 0usize;
     for t in tabs { if t.private || !t.profile.is_empty() { continue; } if let Ok(u) = t.view.url() { if u.starts_with("http") {
         if t.id == active { act = urls.len(); } urls.push(u); } } }
     urls.truncate(30);
+    let body = json!({"urls": urls, "active": act}).to_string();
+    if body == *cache { return; }
+    *cache = body.clone();
     let _ = std::fs::create_dir_all(dir);
-    let _ = std::fs::write(file, json!({"urls": urls, "active": act}).to_string());
+    let _ = std::fs::write(file, body);
 }
 
 // ---- سكرين شوت (0.1.29): CapturePreview الأصلي تاع WebView2 ----
@@ -1710,6 +1713,9 @@ fn main() {
     let mut pop_focused = false; // le popup a réellement reçu le focus fenêtre
     let mut last_menu = std::time::Instant::now() - std::time::Duration::from_secs(1);
     let mut main_at_open: Option<((i32, i32), (u32, u32))> = None;
+    let mut session_cache = String::new();
+    let mut last_render = String::new();
+    let mut last_bounds: (u32, u32) = (0, 0);
 
     el.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
@@ -1751,7 +1757,7 @@ fn main() {
                 { let mut st = perm.lock().unwrap();
                   for (_, pp) in st.pending.drain() { perm_apply(&pp.args, false);
                       unsafe { let _ = pp.deferral.Complete(); } } }
-                save_session(&tabs, active, &dir, &session_file, restore_on);
+                save_session(&tabs, active, &dir, &session_file, restore_on, &mut session_cache);
                 if ad.lock().unwrap().ck_clear_close { clear_cookies(&ui); }
                 *flow = ControlFlow::Exit; return; }
             Event::WindowEvent { window_id, event: WindowEvent::Focused(true), .. } if popup.as_ref().map(|(pw, _)| pw.id()) == Some(window_id) => { pop_focused = true; return; }
@@ -1998,7 +2004,7 @@ fn main() {
                         let _ = std::fs::create_dir_all(&dir);
                         let _ = std::fs::write(&restore_file, if restore_on { "on" } else { "off" });
                         if !restore_on { let _ = std::fs::remove_file(&session_file); }
-                        else { save_session(&tabs, active, &dir, &session_file, true); }
+                        else { session_cache.clear(); save_session(&tabs, active, &dir, &session_file, true, &mut session_cache); }
                         panel_js(&tabs, &popup, &format!("setThemeState({dark},{restore_on})")); }
                     "restget" => { panel_js(&tabs, &popup, &format!("setRest({rest_mins})")); }
                     "restset" => {
@@ -2460,7 +2466,9 @@ fn main() {
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
         }
-        for t in tabs.iter_mut() { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0));
+        let bounds_now = { let sz = w.inner_size(); (sz.width, sz.height) };
+        let bounds_changed = bounds_now != last_bounds; last_bounds = bounds_now;
+        for t in tabs.iter_mut() { if bounds_changed { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); }
             let want = t.id == active;
             if want != t.shown { let _ = t.view.set_visible(want); t.shown = want; }
             let low = t.id != active && !t.settings;
@@ -2471,10 +2479,12 @@ fn main() {
             None => String::new() };
         let act_priv = tabs.iter().any(|t| t.id == active && t.private);
         let is_fav = !act_priv && favorites.iter().any(|f| f["url"] == url.as_str());
-        save_session(&tabs, active, &dir, &session_file, restore_on);
+        save_session(&tabs, active, &dir, &session_file, restore_on, &mut session_cache);
         let zpct = tabs.iter().find(|t| t.id == active).map(|t| (t.zoom * 100.0).round() as i64).unwrap_or(100);
         let state = json!({"active": active, "url": url, "fav": is_fav, "zoom": zpct, "tabs": tabs.iter().map(|t| json!({"id": t.id, "title": t.title, "loading": t.loading, "sleeping": t.sleeping, "private": t.private, "profile": profiles.iter().find(|(i,_)| i==&t.profile).map(|(_,n)| n.clone()).unwrap_or_default()})).collect::<Vec<_>>()});
-        let _ = ui.evaluate_script(&format!("render({state});setZoom({zpct})"));
-        panel_js(&tabs, &popup, &format!("setTabs({});typeof setZoom=='function'&&setZoom({zpct})", tabs.len()));
+        let render_js = format!("render({state});setZoom({zpct})");
+        if render_js != last_render { last_render = render_js.clone();
+            let _ = ui.evaluate_script(&render_js);
+            panel_js(&tabs, &popup, &format!("setTabs({});typeof setZoom=='function'&&setZoom({zpct})", tabs.len())); }
     });
 }
