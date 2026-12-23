@@ -5,7 +5,7 @@ use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, We
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool), ApiDone(String) }
-struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String }
+struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String, shown: bool }
 const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext","tr"];
 
 // ---- الترجمة الحية (0.1.31) ----
@@ -746,6 +746,7 @@ fn apply_color_scheme(view: &WebView, dark: bool) {
         }
     }
 }
+fn bg(dark: bool) -> (u8, u8, u8, u8) { if dark { (13, 23, 18, 255) } else { (255, 255, 255, 255) } }
 fn save_session(tabs: &[Tab], active: u32, dir: &std::path::Path, file: &std::path::Path, on: bool) {
     if !on { return; }
     let mut urls: Vec<String> = vec![]; let mut act = 0usize;
@@ -1012,6 +1013,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     let init = format!("window.__private={private};window.__dark={dark};window.__lang='{lang}';window.__version='{VERSION}';window.__panel='{panel}';window.__adOn={ad_on};window.__ytOn={yt_on};window.__guardOn={guard_on};window.__adWhite={};window.__ext={};{KEYS}{}", json!(ad_white), json!(ext_on), if is_settings { String::new() } else { format!("{AD_SCRIPT}{GUARD_SCRIPT}{EXT_SCRIPT}") });
     let isolated = private || !profile.is_empty();
     let mut builder = WebViewBuilder::new_with_web_context(ctx)
+        .with_background_color(bg(dark))
         .with_incognito(private)
         .with_bounds(rect(w, 0.0, y));
     // بروفايل مسمى: كوكيز/تخزين/كاش معزولين ومحفوظين (WebView2 multi-profile).
@@ -1046,7 +1048,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
     let builder = if is_settings { builder.with_html(settings_html()) }
         else if url.is_empty() { builder.with_html(html(if private { PRIV } else { HOME })) } else { builder.with_url(url) };
     let view = builder.build_as_child(w).ok()?; if !is_settings { attach_adblock(&view, p, ad, isolated); } attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
-    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if private && url.is_empty() { priv_title(lang).into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new(), private, profile: profile.into() })
+    Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if private && url.is_empty() { priv_title(lang).into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new(), private, profile: profile.into(), shown: false })
 }
 
 fn b64decode(s: &str) -> Vec<u8> {
@@ -1432,14 +1434,33 @@ fn api_sanitize(mut v: serde_json::Value) -> serde_json::Value {
     }
     json!({"active": active, "providers": provs})
 }
-fn api_load(path: &std::path::Path) -> serde_json::Value {
-    api_sanitize(std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})))
+// إصلاح 0.1.36: فشل القراءة/الكتابة ما يبقاش صامتاً. الحالة ترجع للواجهة
+// (storage: ok/readfail/writefail) وتبان للمستخدم في 7 لغات.
+fn api_load(path: &std::path::Path) -> (serde_json::Value, &'static str) {
+    match std::fs::read_to_string(path) {
+        Ok(t) => match serde_json::from_str(&t) {
+            Ok(v) => (api_sanitize(v), "ok"),
+            Err(_) => (api_sanitize(json!({})), "readfail"),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (api_sanitize(json!({})), "ok"),
+        Err(_) => (api_sanitize(json!({})), "readfail"),
+    }
 }
 fn api_persist(path: &std::path::Path, cfg: &serde_json::Value) -> bool {
-    if let Some(d) = path.parent() { let _ = std::fs::create_dir_all(d); }
-    std::fs::write(path, serde_json::to_string(cfg).unwrap_or_default()).is_ok()
+    // كتابة ذرية + تحقق بإعادة القراءة: "محفوظ" تعني الملف على القرص فعلاً،
+    // ماشي غير في الذاكرة (فؤاد: عاود دخل ما لقاش المفتاح).
+    let Some(d) = path.parent() else { return false };
+    if std::fs::create_dir_all(d).is_err() { return false; }
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, serde_json::to_string(cfg).unwrap_or_default()).is_err() { return false; }
+    if std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        if std::fs::write(path, serde_json::to_string(cfg).unwrap_or_default()).is_err() { return false; }
+    }
+    let (back, st) = api_load(path);
+    st == "ok" && back == api_sanitize(cfg.clone())
 }
-fn api_state(cfg: &serde_json::Value, msg: &str, msg_provider: &str) -> serde_json::Value {
+fn api_state(cfg: &serde_json::Value, msg: &str, msg_provider: &str, storage: &str) -> serde_json::Value {
     let mut provs = serde_json::Map::new();
     for name in API_PROVS {
         let src = cfg.pointer(&format!("/providers/{name}")).cloned().unwrap_or(json!({}));
@@ -1451,10 +1472,10 @@ fn api_state(cfg: &serde_json::Value, msg: &str, msg_provider: &str) -> serde_js
             "status": src.get("status").and_then(|x| x.as_str()).unwrap_or("untested")}));
     }
     json!({"active": cfg.get("active").and_then(|x| x.as_str()).unwrap_or("anthropic"),
-           "providers": provs, "msg": msg, "msgProvider": msg_provider})
+           "providers": provs, "msg": msg, "msgProvider": msg_provider, "storage": storage})
 }
-fn api_state_js(cfg: &serde_json::Value, msg: &str, msg_provider: &str) -> String {
-    format!("typeof setApiState=='function'&&setApiState({})", api_state(cfg, msg, msg_provider))
+fn api_state_js(cfg: &serde_json::Value, msg: &str, msg_provider: &str, storage: &str) -> String {
+    format!("typeof setApiState=='function'&&setApiState({})", api_state(cfg, msg, msg_provider, storage))
 }
 // يحفظ مزوّد واحد ويجعله النشط. مفتاح فارغ + مفتاح محفوظ = يبقى المحفوظ
 // (المستخدم يقدر يبدل النموذج بلا ما يعاود يلصق). فارغ بلا محفوظ = خطأ واضح.
@@ -1518,7 +1539,7 @@ fn api_request(cfg: &serde_json::Value, provider: &str, messages: &serde_json::V
     config += &format!("data = \"{}\"\n", api_curl_escape(&body.to_string()));
     use std::io::Write;
     let mut child = std::process::Command::new("curl.exe")
-        .args(["-sS", "--max-time", "30", "-K", "-", "-w", "\n%{http_code}"])
+        .args(["-sS", "--connect-timeout", "10", "--max-time", "30", "-K", "-", "-w", "\n%{http_code}"])
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
         .spawn().map_err(|_| "net".to_string())?;
     if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(config.as_bytes()); }
@@ -1568,7 +1589,7 @@ fn main() {
     let mut saved_vpn: VpnCfg = parse_vpn(&std::fs::read_to_string(&vpn_file).unwrap_or_default());
     let active_vpn: VpnCfg = saved_vpn.clone();
     let a = p.clone();
-    let mut ui_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_bounds(rect(&w, 0.0, 0.0)).with_html(html(include_str!("ui.html")))
+    let mut ui_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_background_color((238, 246, 241, 255)).with_bounds(rect(&w, 0.0, 0.0)).with_html(html(include_str!("ui.html")))
         .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); });
     if let Some(px) = vpn_proxy(&active_vpn) { ui_builder = ui_builder.with_proxy_config(px); }
     let ui = ui_builder.build_as_child(&w).expect("Le runtime WebView2 est requis");
@@ -1661,7 +1682,9 @@ fn main() {
         .filter(|(i, n)| !i.is_empty() && !n.is_empty()).take(12).collect();
     let hist_file = dir.join("history.json");
     let api_file = dir.join("assistant.json");
-    let mut api_cfg = api_load(&api_file);
+    let _ = std::fs::create_dir_all(&dir);
+    let (mut api_cfg, api_storage0) = api_load(&api_file);
+    let mut api_storage: String = api_storage0.into();
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let mut last_dl: Option<std::path::PathBuf> = None;
@@ -1852,10 +1875,10 @@ fn main() {
                 if API_PROVS.contains(&provider.as_str()) {
                     let ok = r.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
                     api_cfg["providers"][&provider]["status"] = json!(if ok { "connected" } else { "error" });
-                    let _ = api_persist(&api_file, &api_cfg);
+                    api_storage = if api_persist(&api_file, &api_cfg) { "ok".into() } else { "writefail".into() };
                 }
                 panel_js(&tabs, &popup, &format!("{};typeof apiDone=='function'&&apiDone({})",
-                    api_state_js(&api_cfg, "", ""), r));
+                    api_state_js(&api_cfg, "", "", &api_storage), r));
                 return;
             }
             Event::UserEvent(Ev::Cmd(c)) => {
@@ -1957,7 +1980,7 @@ fn main() {
                         apply_color_scheme(&ui, dark);
                         let js = format!("typeof sfSetTheme=='function'&&sfSetTheme({dark});typeof setThemeState=='function'&&setThemeState({dark},{restore_on})");
                         let _ = ui.evaluate_script(&js);
-                        if let Some((_, pv)) = &popup { apply_color_scheme(pv, dark); let _ = pv.evaluate_script(&js); }
+                        if let Some((_, pv)) = &popup { apply_color_scheme(pv, dark); let _ = pv.set_background_color(bg(dark)); let _ = pv.evaluate_script(&js); }
                         for t in &tabs { apply_color_scheme(&t.view, dark); let _ = t.view.evaluate_script(&js); } }
                     "themeget" => { panel_js(&tabs, &popup, &format!("setThemeState({dark},{restore_on})")); }
                     "restoretoggle" => { restore_on = !restore_on;
@@ -2189,24 +2212,28 @@ fn main() {
                             for t in &tabs { if !t.settings { let _ = t.view.evaluate_script(&format!("window.__extSet&&__extSet({},{on})", json!(arg))); } }
                             panel_js(&tabs, &popup, &format!("setExt({})", json!(ext)));
                         } }
-                    "apiget" => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, "", "")); }
+                    "apiget" => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, "", "", &api_storage)); }
                     "apisave" => { match api_apply_save(&mut api_cfg, arg) {
                         Ok(provider) => { let ok = api_persist(&api_file, &api_cfg);
-                            panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "saved" } else { "savefail" }, &provider)); }
-                        Err(e) => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, &e, "")); } } }
+                            api_storage = if ok { "ok".into() } else { "writefail".into() };
+                            panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "saved" } else { "savefail" }, &provider, &api_storage)); }
+                        Err(e) => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, &e, "", &api_storage)); } } }
                     "apidel" if API_PROVS.contains(&arg) => {
                         api_cfg["providers"][arg] = json!({"key": "", "model": "", "base": "", "status": "untested"});
                         let ok = api_persist(&api_file, &api_cfg);
-                        panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "deleted" } else { "savefail" }, arg)); }
+                        api_storage = if ok { "ok".into() } else { "writefail".into() };
+                        panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "deleted" } else { "savefail" }, arg, &api_storage)); }
                     "apitest" => { match api_apply_save(&mut api_cfg, arg) {
-                        Ok(provider) => { let _ = api_persist(&api_file, &api_cfg);
+                        Ok(provider) => { let ok = api_persist(&api_file, &api_cfg);
+                            api_storage = if ok { "ok".into() } else { "writefail".into() };
+                            panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "" } else { "savefail" }, &provider, &api_storage));
                             let prompt: String = serde_json::from_str::<serde_json::Value>(arg).ok()
                                 .and_then(|v| v.get("prompt").and_then(|x| x.as_str()).map(|x| x.chars().take(200).collect()))
                                 .unwrap_or_else(|| "Say OK".into());
                             api_spawn(&p, api_cfg.clone(), provider, 0, true,
                                 json!([{"role": "user", "content": prompt}])); }
                         Err(e) => { panel_js(&tabs, &popup, &format!("{};typeof apiDone=='function'&&apiDone({})",
-                            api_state_js(&api_cfg, &e, ""), json!({"id": 0, "test": true, "provider": api_cfg["active"], "ok": false, "error": "nokey"}))); } } }
+                            api_state_js(&api_cfg, &e, "", &api_storage), json!({"id": 0, "test": true, "provider": api_cfg["active"], "ok": false, "error": "nokey"}))); } } }
                     "apichat" => { let v: serde_json::Value = serde_json::from_str(arg).unwrap_or(json!({}));
                         let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
                         let provider = api_cfg.get("active").and_then(|x| x.as_str()).unwrap_or("anthropic").to_string();
@@ -2244,12 +2271,15 @@ fn main() {
                             let gx: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(8.0);
                             let gy: f64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(92.0);
                             if popup.is_none() {
+                                // إصلاح 0.1.36: نافذة شفافة + WebView2 شفاف يقدر يترسم أسود
+                                // في ويندوز (فؤاد: المتصفح بالأسود كي راح للمساعد، وتكرر).
+                                // القائمة ولات معتمة بخلفية صريحة حسب الوضع.
                                 let pw = WindowBuilder::new().with_title("SF Surf").with_decorations(false)
-                                    .with_transparent(true).with_always_on_top(true).with_skip_taskbar(true)
+                                    .with_always_on_top(true).with_skip_taskbar(true)
                                     .with_inner_size(LogicalSize::new(320.0, 640.0)).build(target).ok();
                                 if let Some(pw) = pw {
                                     let a = p.clone();
-                                    let mut pop_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_transparent(true)
+                                    let mut pop_builder = WebViewBuilder::new_with_web_context(&mut ctx).with_background_color(bg(dark))
                                         .with_html(html(include_str!("popup.html")))
                                         .with_ipc_handler(move |r| { let _ = a.send_event(Ev::Cmd(r.body().clone())); });
                                     if let Some(px) = vpn_proxy(&active_vpn) { pop_builder = pop_builder.with_proxy_config(px); }
@@ -2270,8 +2300,9 @@ fn main() {
                                     pw.set_outer_position(PhysicalPosition::new(x, y));
                                 }
                                 main_at_open = w.inner_position().ok().map(|pos| ((pos.x, pos.y), (w.inner_size().width, w.inner_size().height)));
+                                apply_color_scheme(pv, dark); let _ = pv.set_background_color(bg(dark));
                                 pw.set_visible(true); pw.set_focus(); let _ = pv.focus();
-                                let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
+                                let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setThemeState({dark});setTabs({});showMenu()", tabs.len()));
                                 pop_open = true; pop_focused = false; pop_opened = std::time::Instant::now(); last_menu = std::time::Instant::now();
                                 let _ = ui.evaluate_script("setDots(true)");
                             }
@@ -2279,8 +2310,9 @@ fn main() {
                     }
                     "popready" => {
                         if pop_open { if let Some((pw, pv)) = &popup {
+                            apply_color_scheme(pv, dark); let _ = pv.set_background_color(bg(dark));
                             pw.set_visible(true);
-                            let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setTabs({});showMenu()", tabs.len()));
+                            let _ = pv.evaluate_script(&format!("setVersion('{VERSION}');setLang('{lang}');setThemeState({dark});setTabs({});showMenu()", tabs.len()));
                         } }
                     }
                     "popclose" => {
@@ -2417,7 +2449,9 @@ fn main() {
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
         }
-        for t in tabs.iter_mut() { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0)); let _ = t.view.set_visible(t.id == active);
+        for t in tabs.iter_mut() { let _ = t.view.set_bounds(rect(&w, 0.0, 92.0));
+            let want = t.id == active;
+            if want != t.shown { let _ = t.view.set_visible(want); t.shown = want; }
             let low = t.id != active && !t.settings;
             if low != t.mem_low { set_mem_low(&t.view, low); t.mem_low = low; } }
         let url = match tabs.iter().find(|t| t.id == active) {

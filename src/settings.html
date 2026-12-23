@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SF Surf</title><style>*{box-sizing:border-box}html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SF Surf</title><style>*{box-sizing:border-box}html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#eef6f1}html.dark{background:#0d1712}
 body{font:15px/1.6 "Segoe UI",Tahoma,sans-serif;color:#10231a;background:#eef6f1;min-height:100vh}
 button,input{font:inherit;max-width:100%}
 .wrap{width:min(1100px,100%);margin:0 auto;padding:28px clamp(14px,4vw,40px) 60px}
@@ -110,7 +110,8 @@ get bot(){return `<h2>${sfIcon('bot',24)} ${T.botH} <span class="tag sim" id="bo
 <div class="chips"><button class="chip" data-qk="qSum">${sfIcon('file',15)} ${T.chipSum}</button><button class="chip" data-qk="qTr">${sfIcon('globe',15)} ${T.chipTr}</button><button class="chip" data-qk="qOpen">${sfIcon('play',15)} ${T.chipOpen}</button><button class="chip" data-qk="qSearch">${sfIcon('search',15)} ${T.chipSearch}</button><button class="chip" data-qk="qWhat">${sfIcon('info',15)} ${T.chipWhat}</button></div>
 <div id="chat"></div>
 <div id="askrow"><input id="ask" placeholder="${T.askPh}"><button id="send">${T.sendBtn}</button></div>
-<details id="apibox"><summary>${sfIcon('gear',16)} ${T.apiTitle}</summary>
+<p id="apiStatus" role="status" aria-live="polite" style="font-weight:700;margin:8px 0"></p>
+<details id="apibox" open><summary>${sfIcon('gear',16)} ${T.apiTitle}</summary>
 <small>${T.apiNote}</small>
 <div class="chips" id="provRow" style="margin-top:8px">
 <button class="chip prov" data-prov="anthropic">Muse · Anthropic</button>
@@ -367,27 +368,29 @@ openai:{name:'ChatGPT (OpenAI)',model:'gpt-4o-mini',keyUrl:'https://platform.ope
 custom:{name:'Custom',model:'',keyUrl:'',stepsK:'stepsCustom'}};
 function provName(p){return p=='custom'?T.customProv:PROVS[p].name}
 let provSel='anthropic';
-let apiState={active:'anthropic',providers:{}},apiSeq=0;const apiWait={};
+let apiState={active:'anthropic',providers:{}},apiSeq=0,testSeq=0,testTimer=null;const apiWait={};
 function apiCfg(){const p=apiState.active||provSel,v=(apiState.providers||{})[p]||{};return{provider:p,key:v.saved?'saved':'',model:v.model||'',base:v.base||''}}
 function apiChat(messages){return new Promise((res,rej)=>{const id=++apiSeq;apiWait[id]={res,rej};send('apichat|'+JSON.stringify({id,messages}));setTimeout(()=>{if(apiWait[id]){delete apiWait[id];rej(new Error('net'))}},45000)})}
 function apiErrText(e){const c=String(e&&e.message||e||'net');if(c.startsWith('http:'))return T.apiErrHttp.replace('{code}',c.slice(5));if(c=='nomodel')return T.apiErrNoModel;if(c=='badbase')return T.apiErrBadBase;if(c=='nokey')return T.pasteFirst;return T.apiErrNet}
 function apiStatusText(v){if(!v||!v.saved)return T.apiNotConnected;return v.status=='connected'?T.apiConnected:v.status=='error'?T.apiErrorState:T.apiUntested}
 function renderApiState(){const box=document.getElementById('apiState');const mode=document.getElementById('botmode');const act=(apiState.providers||{})[apiState.active]||{};
 if(mode){mode.textContent=act.saved?T.modeAi.replace('{name}',provName(apiState.active)):T.modeLocal;mode.className='tag '+(act.saved?'real':'sim')}
+const stl=document.getElementById('apiStatus');if(stl){const a2=(apiState.providers||{})[apiState.active]||{};stl.textContent=provName(apiState.active)+' — '+(a2.saved?T.apiKeySaved.replace('{masked}',a2.masked||'••••'):T.apiNoKey)+' — '+apiStatusText(a2)+' — '+(apiState.storage&&apiState.storage!='ok'?T.apiStorageFail:T.apiStorageOk);stl.style.color=apiState.storage&&apiState.storage!='ok'?'#d2203a':''}
 if(!box)return;box.textContent='';Object.keys(PROVS).forEach(p=>{const v=(apiState.providers||{})[p]||{};const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px dashed #d8e5dd';
 const b=document.createElement('b');b.textContent=provName(p);const k=document.createElement('span');k.textContent=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.apiNoKey;
 const st=document.createElement('span');st.className='tag '+(v.status=='connected'?'real':'sim');st.textContent=apiStatusText(v);row.append(b,k,st);box.append(row)});
 const v=(apiState.providers||{})[provSel]||{};const key=document.getElementById('apiKey');if(key&&document.activeElement!=key){key.value='';key.placeholder=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.keyPh}
 const base=document.getElementById('apiBase');if(base&&document.activeElement!=base)base.value=v.base||'';
 const model=document.getElementById('apiModel');if(model&&document.activeElement!=model)model.value=v.model||PROVS[provSel].model||''}
-function setApiState(s){if(s)apiState=s;const typed=document.getElementById('apiKey');if(apiState.active&&PROVS[apiState.active]&&document.getElementById('provRow')&&apiState.active!=provSel&&!(typed&&typed.value))showProv(apiState.active)
+let legacyTried=false;function migrateLegacy(){if(legacyTried)return;legacyTried=true;try{const raw=localStorage.getItem('sfapi');if(!raw)return;const v=JSON.parse(raw);const prov=v&&PROVS[v.provider]?v.provider:null;const key=v&&typeof v.key=='string'?v.key.trim():'';if(prov&&key&&!((apiState.providers||{})[prov]||{}).saved){send('apisave|'+JSON.stringify({provider:prov,key,model:String(v.model||''),base:String(v.base||'')}))}localStorage.removeItem('sfapi')}catch(e){}}
+function setApiState(s){if(s)apiState=s;migrateLegacy();const typed=document.getElementById('apiKey');if(apiState.active&&PROVS[apiState.active]&&document.getElementById('provRow')&&apiState.active!=provSel&&!(typed&&typed.value))showProv(apiState.active)
 renderApiState();const msg=document.getElementById('apiMsg');if(msg&&apiState.msg){const p=apiState.msgProvider||apiState.active;
 if(apiState.msg=='saved')msg.textContent=T.savedKey.replace('{name}',provName(p));
 else if(apiState.msg=='deleted')msg.textContent=T.keyDeleted;
 else if(apiState.msg=='paste')msg.textContent=T.pasteFirst;
 else if(apiState.msg=='savefail')msg.textContent=T.apiSaveFail;apiState.msg=''}}
 function apiDone(r){const w=apiWait[r.id];if(w){delete apiWait[r.id];r.ok?w.res(r.text||''):w.rej(new Error(r.error||'net'))}
-const btn=document.getElementById('apiTest');if(btn)btn.disabled=false;renderApiState();
+clearTimeout(testTimer);const btn=document.getElementById('apiTest');if(btn)btn.disabled=false;renderApiState();
 if(r.test){const msg=document.getElementById('apiMsg');if(msg)msg.textContent=r.ok?T.connOk.replace('{name}',provName(r.provider)).replace('{r}',String(r.text||'').slice(0,60)):apiErrText(new Error(r.error||'net'))}}
 send('apiget');
 function showProv(p){provSel=p;const P=PROVS[p];
@@ -529,12 +532,12 @@ function initBot(){const a=document.getElementById('ask');a.focus();
 document.getElementById('send').onclick=ask;a.onkeydown=e=>{if(e.key=='Enter')ask()};
 document.querySelectorAll('.chip[data-qk]').forEach(c=>c.onclick=()=>{a.value=T[c.dataset.qk];ask()});
 document.querySelectorAll('.prov').forEach(b=>b.onclick=()=>showProv(b.dataset.prov));
-showProv(apiState.active||'anthropic');send('apiget');
+showProv(apiState.active||'anthropic');renderApiState();send('apiget');
 const apiPayload=()=>({provider:provSel,base:document.getElementById('apiBase').value.trim(),key:document.getElementById('apiKey').value.trim(),model:document.getElementById('apiModel').value.trim(),prompt:T.testPrompt});
 document.getElementById('apiSave').onclick=()=>{const v=apiPayload(),msg=document.getElementById('apiMsg'),saved=((apiState.providers||{})[provSel]||{}).saved;
 if(!v.key&&!saved){msg.textContent=T.pasteFirst;return}msg.textContent=T.apiSaving;send('apisave|'+JSON.stringify(v))};
 document.getElementById('apiTest').onclick=()=>{const v=apiPayload(),msg=document.getElementById('apiMsg'),btn=document.getElementById('apiTest'),saved=((apiState.providers||{})[provSel]||{}).saved;
-if(!v.key&&!saved){msg.textContent=T.pasteFirst;renderApiState();return}msg.textContent=T.testing;btn.disabled=true;send('apitest|'+JSON.stringify(v))};
+if(!v.key&&!saved){msg.textContent=T.pasteFirst;renderApiState();return}msg.textContent=T.testing;btn.disabled=true;const seq=++testSeq;clearTimeout(testTimer);testTimer=setTimeout(()=>{if(seq==testSeq&&btn.disabled){btn.disabled=false;msg.textContent=apiErrText(new Error('net'));send('apiget')}},40000);send('apitest|'+JSON.stringify(v))};
 document.getElementById('apiDel').onclick=()=>{document.getElementById('apiMsg').textContent=T.apiSaving;send('apidel|'+provSel)};
 if(!document.getElementById('chat').children.length)
 bubble('bot',T.whoBot,apiCfg().key?T.greetKey:T.greetNoKey)}
