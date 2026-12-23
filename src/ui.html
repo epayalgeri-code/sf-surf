@@ -42,7 +42,7 @@ html.dark .ic{background:#1d3327!important}html.dark .sep{background:#243a2e}
 html.dark .big{background:#d2203a!important;color:#fff!important;border-color:#d2203a!important}
 html.dark .navb.on,html.dark #new,html.dark #send{background:#087a48!important;color:#fff!important}
 html.dark a{color:#4ade9e}
-#favb{width:40px;border-radius:999px}#favb.on{color:#d2203a;border-color:#d2203a}
+#favb{width:40px;border-radius:999px}#favb.on{color:#d2203a;border-color:#d2203a;background:#fdeef1}#favb.on svg{fill:currentColor}
 #findbar{display:none;position:fixed;top:48px;inset-inline-end:10px;z-index:30;align-items:center;gap:5px;background:#fff;border:1.5px solid #087a48;border-radius:999px;padding:4px 6px;box-shadow:0 10px 30px #0003;animation:up .25s cubic-bezier(.22,1,.36,1)}
 #findbar input{border:0;outline:0;width:180px;padding:5px 8px;background:transparent}
 #findbar button{border:0;border-radius:999px;padding:4px 8px}
@@ -67,7 +67,7 @@ const send=m=>window.ipc.postMessage(m),u=document.getElementById('url'),dots=do
 let tabCount=0,lastState=null;
 for(const i of['new','back','fwd','reload','stop'])document.getElementById(i).onclick=()=>send(i);
 u.onkeydown=e=>{if(e.key=='Enter'){send('go|'+u.value);u.blur()}};
-onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='s'&&e.shiftKey){e.preventDefault();send('shot')}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
+onkeydown=e=>{if(e.key=='Escape'&&document.getElementById('findbar').style.display=='flex'){findClose();return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':null;if(c){e.preventDefault();send(c)}if(k=='l'){e.preventDefault();u.select()}if(k=='d'&&!e.shiftKey){e.preventDefault();send('favtoggle')}if(k=='s'&&e.shiftKey){e.preventDefault();send('shot')}if(k=='f'){e.preventDefault();findOpen()}if(k=='='||k=='+'){e.preventDefault();send('zoomin')}if(k=='-'){e.preventDefault();send('zoomout')}if(k=='0'){e.preventDefault();send('zoomreset')}};
 function render(s){lastState=s;tabCount=s.tabs.length;document.getElementById('cnt').textContent=tabCount+' '+T.tab;
 document.getElementById('load').className=s.tabs.some(t=>t.loading)?'go':'';
 const box=document.getElementById('tabs');box.textContent='';
@@ -78,7 +78,7 @@ if(t.sleeping){const sp=document.createElement('span');sp.innerHTML=sfIcon('moon
 if(t.private){const sp=document.createElement('span');sp.innerHTML=sfIcon('mask',13)+' ';sp.style.color='#ff5c74';b.append(sp);b.title=t.title+' — '+T.privTitle}if(t.profile){const sp=document.createElement('span');sp.innerHTML=sfIcon('user',12)+' ';sp.style.color='#087a48';b.append(sp);b.title=t.title+' — '+t.profile}b.append(document.createTextNode(t.title));b.onclick=()=>send('sel|'+t.id);
 const x=document.createElement('button');x.innerHTML=sfIcon('x',12);x.title=T.closeTab;x.onclick=()=>send('x|'+t.id);
 d.append(b,x);box.append(d)}
-if(document.activeElement!=u)u.value=s.url;document.getElementById('favb').classList.toggle('on',!!s.fav)}
+if(document.activeElement!=u)u.value=s.url;const fb=document.getElementById('favb');fb.classList.toggle('on',!!s.fav);fb.setAttribute('aria-pressed',s.fav?'true':'false');fb.title=s.fav?T.bmRemove:T.bmAdd}
 dots.onclick=()=>{const r=dots.getBoundingClientRect();send('menu|'+Math.round(r.left)+'|'+Math.round(r.bottom))};
 document.getElementById('pipb').onclick=()=>send('pip');
 document.getElementById('favb').onclick=()=>send('favtoggle');
@@ -109,7 +109,7 @@ let updTag='',updBusy=false,updMode='update',needsInstall=false;
 function applyLang(){const q=id=>document.getElementById(id);
 q('cnt').textContent=tabCount+' '+T.tab;q('cnt').title=T.tab;
 q('new').title=T.newTab;q('back').title=T.back;q('fwd').title=T.fwd;q('reload').title=T.reload;q('stop').title=T.stop;
-u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;q('favb').title=T.fav;
+u.placeholder=T.urlPh;q('pipb').title=T.pip;dots.title=T.menu;q('favb').title=q('favb').classList.contains('on')?T.bmRemove:T.bmAdd;
 q('findin').placeholder=T.findPh;q('findnext').title=T.findNext;q('findprev').title=T.findPrev;q('findx').title=T.close;
 q('zin').title=T.zoomIn;q('zout').title=T.zoomOut;q('zreset').title=T.zoomReset;
 if(!updBusy)q('updTx').textContent=updMode=='install'?T.updTemp:updTag?T.updAsk.replace('{v}',updTag):T.updNew;q('updDl').textContent=updMode=='install'?T.updInstallBtn:T.ok;q('updLater').textContent=T.later;
@@ -128,6 +128,7 @@ document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
 document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';
 function renderLast(){if(lastState)render(lastState)}
+function favMsg(code){dlState=null;dlShow(T[code]||code,false,'star');dlTimer=setTimeout(()=>document.getElementById('dltoast').style.display='none',5000)}
 // بحث في الصفحة + تكبير (0.1.24): شريط عائم فوق الشريط العلوي،
 // ما يدفعش الصفحة. البحث يتنفذ محلياً في التبويب النشط.
 let findLast='';

@@ -117,7 +117,7 @@ get bot(){return `<h2>${sfIcon('bot',24)} ${T.botH} <span class="tag sim" id="bo
 <button class="chip prov" data-prov="gemini">Gemini · Google</button>
 <button class="chip prov" data-prov="openai">ChatGPT · OpenAI</button>
 <button class="chip prov" data-prov="custom">${T.customProv}</button></div>
-<div id="provSteps" style="line-height:1.8"></div>
+<div id="apiState" style="margin:8px 0"></div><div id="provSteps" style="line-height:1.8"></div>
 <input id="apiBase" placeholder="${T.basePh}">
 <input id="apiKey" type="password" placeholder="${T.keyPh}">
 <input id="apiModel" placeholder="${T.modelPh}">
@@ -125,7 +125,7 @@ get bot(){return `<h2>${sfIcon('bot',24)} ${T.botH} <span class="tag sim" id="bo
 <button class="chip" id="apiSave">${T.apiSave}</button>
 <button class="chip" id="apiTest">${T.apiTest}</button>
 <button class="chip" id="apiDel">${T.apiDel}</button></div>
-<small id="apiMsg"></small></details>`},
+<p id="apiMsg" role="status" aria-live="polite" style="font-weight:700"></p></details>`},
 get upd(){return `<h2>${sfIcon('update',24)} ${T.updH}</h2><div class="grid">
 <div class="card"><b>${T.upd}</b> <span class="tag real">${T.real}</span><p>SF Surf <b id="curv">0.1.0</b></p>
 <p id="updmsg"></p>
@@ -367,31 +367,36 @@ openai:{name:'ChatGPT (OpenAI)',model:'gpt-4o-mini',keyUrl:'https://platform.ope
 custom:{name:'Custom',model:'',keyUrl:'',stepsK:'stepsCustom'}};
 function provName(p){return p=='custom'?T.customProv:PROVS[p].name}
 let provSel='anthropic';
-function apiCfg(){try{const c=JSON.parse(localStorage.getItem('sfapi')||'{}');
-if(c.key&&!c.provider)c.provider='openai';return c}catch(e){return{}}}
-async function apiChat(messages){const c=apiCfg();if(!c.key)throw 0;
-const model=c.model||PROVS[c.provider||'openai'].model;
-const sys=messages.find(m=>m.role=='system'),rest=messages.filter(m=>m.role!='system');
-if(c.provider=='anthropic'){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-body:JSON.stringify({model,max_tokens:1024,system:sys?sys.content:'',messages:rest})});
-if(!r.ok)throw 0;const j=await r.json();return j.content.map(x=>x.text||'').join('')}
-if(c.provider=='gemini'){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(c.key),
-{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-systemInstruction:sys?{parts:[{text:sys.content}]}:undefined,
-contents:rest.map(m=>({role:m.role=='assistant'?'model':'user',parts:[{text:m.content}]}))})});
-if(!r.ok)throw 0;const j=await r.json();return j.candidates[0].content.parts.map(x=>x.text||'').join('')}
-const base=(c.base||'https://api.openai.com/v1').replace(/\/$/,'');
-const r=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
-body:JSON.stringify({model,messages})});
-if(!r.ok)throw 0;const j=await r.json();return j.choices[0].message.content}
+let apiState={active:'anthropic',providers:{}},apiSeq=0;const apiWait={};
+function apiCfg(){const p=apiState.active||provSel,v=(apiState.providers||{})[p]||{};return{provider:p,key:v.saved?'saved':'',model:v.model||'',base:v.base||''}}
+function apiChat(messages){return new Promise((res,rej)=>{const id=++apiSeq;apiWait[id]={res,rej};send('apichat|'+JSON.stringify({id,messages}));setTimeout(()=>{if(apiWait[id]){delete apiWait[id];rej(new Error('net'))}},45000)})}
+function apiErrText(e){const c=String(e&&e.message||e||'net');if(c.startsWith('http:'))return T.apiErrHttp.replace('{code}',c.slice(5));if(c=='nomodel')return T.apiErrNoModel;if(c=='badbase')return T.apiErrBadBase;if(c=='nokey')return T.pasteFirst;return T.apiErrNet}
+function apiStatusText(v){if(!v||!v.saved)return T.apiNotConnected;return v.status=='connected'?T.apiConnected:v.status=='error'?T.apiErrorState:T.apiUntested}
+function renderApiState(){const box=document.getElementById('apiState');const mode=document.getElementById('botmode');const act=(apiState.providers||{})[apiState.active]||{};
+if(mode){mode.textContent=act.saved?T.modeAi.replace('{name}',provName(apiState.active)):T.modeLocal;mode.className='tag '+(act.saved?'real':'sim')}
+if(!box)return;box.textContent='';Object.keys(PROVS).forEach(p=>{const v=(apiState.providers||{})[p]||{};const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px dashed #d8e5dd';
+const b=document.createElement('b');b.textContent=provName(p);const k=document.createElement('span');k.textContent=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.apiNoKey;
+const st=document.createElement('span');st.className='tag '+(v.status=='connected'?'real':'sim');st.textContent=apiStatusText(v);row.append(b,k,st);box.append(row)});
+const v=(apiState.providers||{})[provSel]||{};const key=document.getElementById('apiKey');if(key&&document.activeElement!=key){key.value='';key.placeholder=v.saved?T.apiKeySaved.replace('{masked}',v.masked||'••••'):T.keyPh}
+const base=document.getElementById('apiBase');if(base&&document.activeElement!=base)base.value=v.base||'';
+const model=document.getElementById('apiModel');if(model&&document.activeElement!=model)model.value=v.model||PROVS[provSel].model||''}
+function setApiState(s){if(s)apiState=s;const typed=document.getElementById('apiKey');if(apiState.active&&PROVS[apiState.active]&&document.getElementById('provRow')&&apiState.active!=provSel&&!(typed&&typed.value))showProv(apiState.active)
+renderApiState();const msg=document.getElementById('apiMsg');if(msg&&apiState.msg){const p=apiState.msgProvider||apiState.active;
+if(apiState.msg=='saved')msg.textContent=T.savedKey.replace('{name}',provName(p));
+else if(apiState.msg=='deleted')msg.textContent=T.keyDeleted;
+else if(apiState.msg=='paste')msg.textContent=T.pasteFirst;
+else if(apiState.msg=='savefail')msg.textContent=T.apiSaveFail;apiState.msg=''}}
+function apiDone(r){const w=apiWait[r.id];if(w){delete apiWait[r.id];r.ok?w.res(r.text||''):w.rej(new Error(r.error||'net'))}
+const btn=document.getElementById('apiTest');if(btn)btn.disabled=false;renderApiState();
+if(r.test){const msg=document.getElementById('apiMsg');if(msg)msg.textContent=r.ok?T.connOk.replace('{name}',provName(r.provider)).replace('{r}',String(r.text||'').slice(0,60)):apiErrText(new Error(r.error||'net'))}}
+send('apiget');
 function showProv(p){provSel=p;const P=PROVS[p];
 document.querySelectorAll('.prov').forEach(b=>{b.style.background=b.dataset.prov==p?'#087a48':'#fff';b.style.color=b.dataset.prov==p?'#fff':'#10231a'});
 document.getElementById('provSteps').innerHTML='<b>'+provName(p)+'</b><br>'+T[P.stepsK]+
 (P.keyUrl?' <button class="chip" id="keyPage">'+T.keyPage+'</button>':'');
 const kp=document.getElementById('keyPage');if(kp)kp.onclick=()=>send('ext|'+P.keyUrl);
 document.getElementById('apiBase').style.display=p=='custom'?'block':'none';
-const m=document.getElementById('apiModel');if(!m.value||Object.values(PROVS).some(x=>x.model==m.value))m.value=P.model}
+const m=document.getElementById('apiModel');const sv=(apiState.providers||{})[p]||{};m.value=sv.model||P.model;const bs=document.getElementById('apiBase');if(bs)bs.value=sv.base||'';const ky=document.getElementById('apiKey');if(ky){ky.value='';ky.placeholder=sv.saved?T.apiKeySaved.replace('{masked}',sv.masked||'••••'):T.keyPh}renderApiState()}
 const SYS=()=>({role:'system',content:T.sysPrompt});
 function localSummary(text){const sents=text.replace(/\s+/g,' ').split(/(?<=[.!؟?。])\s+/).filter(x=>x.length>40&&x.length<400);
 if(sents.length<3)return text.slice(0,600);
@@ -523,27 +528,16 @@ trMsg(T.trDoneVideo);return}
 function initBot(){const a=document.getElementById('ask');a.focus();
 document.getElementById('send').onclick=ask;a.onkeydown=e=>{if(e.key=='Enter')ask()};
 document.querySelectorAll('.chip[data-qk]').forEach(c=>c.onclick=()=>{a.value=T[c.dataset.qk];ask()});
-const cfg=apiCfg(),mode=document.getElementById('botmode');
-const setMode=()=>{const c=apiCfg();mode.textContent=c.key?T.modeAi.replace('{name}',provName(c.provider||'openai')):T.modeLocal;
-mode.className='tag '+(c.key?'real':'sim')};setMode();
 document.querySelectorAll('.prov').forEach(b=>b.onclick=()=>showProv(b.dataset.prov));
-document.getElementById('apiBase').value=cfg.base||'';document.getElementById('apiKey').value=cfg.key||'';
-document.getElementById('apiModel').value=cfg.model||'';showProv(cfg.provider||'anthropic');
-const saveCfg=()=>{const v={provider:provSel,base:document.getElementById('apiBase').value.trim(),
-key:document.getElementById('apiKey').value.trim(),model:document.getElementById('apiModel').value.trim()};
-localStorage.setItem('sfapi',JSON.stringify(v));setMode();return v};
-document.getElementById('apiSave').onclick=()=>{const v=saveCfg();
-document.getElementById('apiMsg').textContent=v.key?T.savedKey.replace('{name}',provName(v.provider)):T.savedLocal};
-document.getElementById('apiTest').onclick=async()=>{const v=saveCfg();const msg=document.getElementById('apiMsg');
-if(!v.key){msg.textContent=T.pasteFirst;return}msg.textContent=T.testing;
-try{const r=await apiChat([{role:'user',content:T.testPrompt}]);
-msg.textContent=T.connOk.replace('{name}',provName(v.provider)).replace('{r}',String(r).slice(0,60))}
-catch(e){msg.textContent=T.connFail}};
-document.getElementById('apiDel').onclick=()=>{localStorage.removeItem('sfapi');
-document.getElementById('apiKey').value='';setMode();
-document.getElementById('apiMsg').textContent=T.keyDeleted};
+showProv(apiState.active||'anthropic');send('apiget');
+const apiPayload=()=>({provider:provSel,base:document.getElementById('apiBase').value.trim(),key:document.getElementById('apiKey').value.trim(),model:document.getElementById('apiModel').value.trim(),prompt:T.testPrompt});
+document.getElementById('apiSave').onclick=()=>{const v=apiPayload(),msg=document.getElementById('apiMsg'),saved=((apiState.providers||{})[provSel]||{}).saved;
+if(!v.key&&!saved){msg.textContent=T.pasteFirst;return}msg.textContent=T.apiSaving;send('apisave|'+JSON.stringify(v))};
+document.getElementById('apiTest').onclick=()=>{const v=apiPayload(),msg=document.getElementById('apiMsg'),btn=document.getElementById('apiTest'),saved=((apiState.providers||{})[provSel]||{}).saved;
+if(!v.key&&!saved){msg.textContent=T.pasteFirst;renderApiState();return}msg.textContent=T.testing;btn.disabled=true;send('apitest|'+JSON.stringify(v))};
+document.getElementById('apiDel').onclick=()=>{document.getElementById('apiMsg').textContent=T.apiSaving;send('apidel|'+provSel)};
 if(!document.getElementById('chat').children.length)
-bubble('bot',T.whoBot,cfg.key?T.greetKey:T.greetNoKey)}
+bubble('bot',T.whoBot,apiCfg().key?T.greetKey:T.greetNoKey)}
 async function ask(){const a=document.getElementById('ask'),q=a.value.trim();if(!q)return;a.value='';
 bubble('me',T.whoMe,q);const t=typing();window._typing=t;const low=q.toLowerCase();
 if(/لخ|résum|resum|summar|总结|摘要|zusammenfass|özet/.test(low)&&/صفحة|page|页面|página|seite|sayfa/.test(low)){pageWait='sum';send('pagetext');return}

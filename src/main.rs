@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool) }
+enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool), ApiDone(String) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String }
 const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext","tr"];
 
@@ -227,7 +227,7 @@ window.__extSet=(id,v)=>{v?on.add(id):on.delete(id);apply()};
 if(document.readyState=='loading')addEventListener('DOMContentLoaded',apply);else apply();
 })();
 "#;
-const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='f'?'findopen':(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
+const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='d'&&!e.shiftKey?'favtoggle':k=='f'?'findopen':(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
 fn rect(w: &Window, x: f64, y: f64) -> Rect {
@@ -1024,7 +1024,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "zoomin", "zoomout", "zoomreset", "errretry", "errhome"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
+            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "favtoggle", "zoomin", "zoomout", "zoomreset", "errretry", "errhome"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
@@ -1406,6 +1406,146 @@ fn prof_slug(name: &str, profiles: &[(String, String)]) -> String {
     while profiles.iter().any(|(i, _)| i == &out) { out = format!("{base_id}-{n}"); n += 1; }
     out
 }
+
+// ---- مساعد ذكي (إصلاح 0.1.35): المفتاح كان يتحفظ في localStorage تاع
+// صفحة إعدادات محمّلة بـ with_html (أصل opaque/about:blank)، فالحفظ يقدر
+// يفشل بصمت ولا يبقى — زر اختبار الاتصال بان ما يدير والو والمفتاح ما
+// يتحفظش. دروك: التخزين والطلبات في Rust برك، ملف محلي assistant.json
+// في مجلد بيانات SF Surf، والمفتاح ما يوصلش لJavaScript تاع أي صفحة
+// (حتى الإعدادات تشوف غير ••••+آخر 4 والحالة). curl.exe تاع ويندوز
+// يقرا الإعدادات (بما فيها الترويسات) من stdin: المفتاح ما يبانش في
+// سطر الأوامر وما يتسجلش في حتى log.
+const API_PROVS: &[&str] = &["anthropic", "gemini", "openai", "custom"];
+fn api_mask(key: &str) -> String {
+    let tail: String = key.chars().rev().take(4).collect::<String>().chars().rev().collect();
+    if key.chars().count() > 4 { format!("••••{tail}") } else { "••••".into() }
+}
+fn api_sanitize(mut v: serde_json::Value) -> serde_json::Value {
+    if !v.is_object() { v = json!({}); }
+    let active = v.get("active").and_then(|x| x.as_str()).filter(|a| API_PROVS.contains(a)).unwrap_or("anthropic").to_string();
+    let mut provs = serde_json::Map::new();
+    for name in API_PROVS {
+        let src = v.pointer(&format!("/providers/{name}")).cloned().unwrap_or(json!({}));
+        let get = |k: &str, max: usize| src.get(k).and_then(|x| x.as_str()).unwrap_or("").trim().chars().take(max).collect::<String>();
+        let status = src.get("status").and_then(|x| x.as_str()).filter(|x| ["connected", "error", "untested"].contains(x)).unwrap_or("untested");
+        provs.insert(name.to_string(), json!({"key": get("key", 512), "model": get("model", 128), "base": get("base", 256), "status": status}));
+    }
+    json!({"active": active, "providers": provs})
+}
+fn api_load(path: &std::path::Path) -> serde_json::Value {
+    api_sanitize(std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})))
+}
+fn api_persist(path: &std::path::Path, cfg: &serde_json::Value) -> bool {
+    if let Some(d) = path.parent() { let _ = std::fs::create_dir_all(d); }
+    std::fs::write(path, serde_json::to_string(cfg).unwrap_or_default()).is_ok()
+}
+fn api_state(cfg: &serde_json::Value, msg: &str, msg_provider: &str) -> serde_json::Value {
+    let mut provs = serde_json::Map::new();
+    for name in API_PROVS {
+        let src = cfg.pointer(&format!("/providers/{name}")).cloned().unwrap_or(json!({}));
+        let key = src.get("key").and_then(|x| x.as_str()).unwrap_or("");
+        provs.insert(name.to_string(), json!({
+            "saved": !key.is_empty(), "masked": if key.is_empty() { String::new() } else { api_mask(key) },
+            "model": src.get("model").and_then(|x| x.as_str()).unwrap_or(""),
+            "base": src.get("base").and_then(|x| x.as_str()).unwrap_or(""),
+            "status": src.get("status").and_then(|x| x.as_str()).unwrap_or("untested")}));
+    }
+    json!({"active": cfg.get("active").and_then(|x| x.as_str()).unwrap_or("anthropic"),
+           "providers": provs, "msg": msg, "msgProvider": msg_provider})
+}
+fn api_state_js(cfg: &serde_json::Value, msg: &str, msg_provider: &str) -> String {
+    format!("typeof setApiState=='function'&&setApiState({})", api_state(cfg, msg, msg_provider))
+}
+// يحفظ مزوّد واحد ويجعله النشط. مفتاح فارغ + مفتاح محفوظ = يبقى المحفوظ
+// (المستخدم يقدر يبدل النموذج بلا ما يعاود يلصق). فارغ بلا محفوظ = خطأ واضح.
+fn api_apply_save(cfg: &mut serde_json::Value, arg: &str) -> Result<String, String> {
+    let v: serde_json::Value = serde_json::from_str(arg).map_err(|_| "paste".to_string())?;
+    let provider = v.get("provider").and_then(|x| x.as_str()).filter(|a| API_PROVS.contains(a)).ok_or("paste")?.to_string();
+    let get = |k: &str, max: usize| v.get(k).and_then(|x| x.as_str()).unwrap_or("").trim().chars().take(max).collect::<String>();
+    let (mut key, model, base) = (get("key", 512), get("model", 128), get("base", 256));
+    let old = cfg.pointer(&format!("/providers/{provider}")).cloned().unwrap_or(json!({}));
+    let old_key = old.get("key").and_then(|x| x.as_str()).unwrap_or("");
+    if key.is_empty() { key = old_key.to_string(); }
+    if key.is_empty() { return Err("paste".into()); }
+    let changed = key != old_key
+        || model != old.get("model").and_then(|x| x.as_str()).unwrap_or("")
+        || base != old.get("base").and_then(|x| x.as_str()).unwrap_or("");
+    let status = if changed { "untested" } else { old.get("status").and_then(|x| x.as_str()).unwrap_or("untested") };
+    cfg["active"] = json!(provider);
+    cfg["providers"][&provider] = json!({"key": key, "model": model, "base": base, "status": status});
+    Ok(provider)
+}
+fn api_curl_escape(s: &str) -> String { s.replace('\\', "\\\\").replace('"', "\\\"").replace(['\n', '\r'], " ") }
+// طلب واحد للمزوّد. الأخطاء رموز قصيرة تترجم في الواجهة (7 لغات):
+// nokey / nomodel / badbase / http:NNN / net. بلا مفتاح في أي رسالة.
+fn api_request(cfg: &serde_json::Value, provider: &str, messages: &serde_json::Value) -> Result<String, String> {
+    let src = cfg.pointer(&format!("/providers/{provider}")).cloned().unwrap_or(json!({}));
+    let key = src.get("key").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+    if key.is_empty() { return Err("nokey".into()); }
+    let default_model = match provider { "anthropic" => "claude-3-5-sonnet-latest", "gemini" => "gemini-2.0-flash", "openai" => "gpt-4o-mini", _ => "" };
+    let model = { let m = src.get("model").and_then(|x| x.as_str()).unwrap_or("").trim(); if m.is_empty() { default_model } else { m } }.to_string();
+    if model.is_empty() { return Err("nomodel".into()); }
+    let msgs: Vec<serde_json::Value> = messages.as_array().cloned().unwrap_or_default().into_iter().take(24)
+        .filter_map(|m| { let role = m.get("role").and_then(|x| x.as_str())?;
+            let content: String = m.get("content").and_then(|x| x.as_str())?.chars().take(12000).collect();
+            ["system", "user", "assistant"].contains(&role).then(|| json!({"role": role, "content": content})) }).collect();
+    if msgs.is_empty() { return Err("net".into()); }
+    let sys = msgs.iter().find(|m| m["role"] == "system").and_then(|m| m["content"].as_str()).unwrap_or("").to_string();
+    let rest: Vec<serde_json::Value> = msgs.iter().filter(|m| m["role"] != "system").cloned().collect();
+    let (url, headers, body): (String, Vec<String>, serde_json::Value) = match provider {
+        "anthropic" => ("https://api.anthropic.com/v1/messages".into(),
+            vec![format!("x-api-key: {key}"), "anthropic-version: 2023-06-01".into()],
+            json!({"model": model, "max_tokens": 1024, "system": sys, "messages": rest})),
+        "gemini" => (format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+                model.chars().filter(|c| c.is_ascii_alphanumeric() || ".-_".contains(*c)).collect::<String>()),
+            vec![format!("x-goog-api-key: {key}")],
+            json!({"systemInstruction": if sys.is_empty() { serde_json::Value::Null } else { json!({"parts": [{"text": sys}]}) },
+                   "contents": rest.iter().map(|m| json!({"role": if m["role"] == "assistant" { "model" } else { "user" },
+                       "parts": [{"text": m["content"]}]})).collect::<Vec<_>>()})),
+        _ => {
+            let base = { let b = src.get("base").and_then(|x| x.as_str()).unwrap_or("").trim().trim_end_matches('/');
+                if b.is_empty() { "https://api.openai.com/v1" } else { b } }.to_string();
+            let local = base.starts_with("http://localhost") || base.starts_with("http://127.0.0.1");
+            if !(base.starts_with("https://") || local) || base.chars().any(|c| c.is_whitespace() || c == '"' || c == '\'') {
+                return Err("badbase".into());
+            }
+            (format!("{base}/chat/completions"), vec![format!("Authorization: Bearer {key}")],
+             json!({"model": model, "messages": msgs}))
+        }
+    };
+    let mut config = format!("url = \"{}\"\nrequest = \"POST\"\nheader = \"Content-Type: application/json\"\n", api_curl_escape(&url));
+    for h in &headers { config += &format!("header = \"{}\"\n", api_curl_escape(h)); }
+    config += &format!("data = \"{}\"\n", api_curl_escape(&body.to_string()));
+    use std::io::Write;
+    let mut child = std::process::Command::new("curl.exe")
+        .args(["-sS", "--max-time", "30", "-K", "-", "-w", "\n%{http_code}"])
+        .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
+        .spawn().map_err(|_| "net".to_string())?;
+    if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(config.as_bytes()); }
+    let out = child.wait_with_output().map_err(|_| "net".to_string())?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let (body_text, code) = text.rsplit_once('\n').unwrap_or((&text, "0"));
+    let code: u32 = code.trim().parse().unwrap_or(0);
+    if code == 0 { return Err("net".into()); }
+    if !(200..300).contains(&code) { return Err(format!("http:{code}")); }
+    let j: serde_json::Value = serde_json::from_str(body_text).map_err(|_| "net".to_string())?;
+    let answer = match provider {
+        "anthropic" => j["content"].as_array().map(|a| a.iter().filter_map(|x| x["text"].as_str()).collect::<Vec<_>>().join("")),
+        "gemini" => j.pointer("/candidates/0/content/parts").and_then(|a| a.as_array())
+            .map(|a| a.iter().filter_map(|x| x["text"].as_str()).collect::<Vec<_>>().join("")),
+        _ => j.pointer("/choices/0/message/content").and_then(|x| x.as_str()).map(|x| x.to_string()),
+    };
+    answer.filter(|a| !a.trim().is_empty()).ok_or_else(|| "net".to_string())
+}
+fn api_spawn(proxy: &EventLoopProxy<Ev>, cfg: serde_json::Value, provider: String, id: u64, test: bool, messages: serde_json::Value) {
+    let p2 = proxy.clone();
+    std::thread::spawn(move || {
+        let (ok, text, error) = match api_request(&cfg, &provider, &messages) {
+            Ok(t) => (true, t, String::new()), Err(e) => (false, String::new(), e) };
+        let _ = p2.send_event(Ev::ApiDone(json!({"id": id, "test": test, "provider": provider,
+            "ok": ok, "text": text, "error": error}).to_string()));
+    });
+}
 fn panel_js(tabs: &[Tab], popup: &Option<(Window, WebView)>, js: &str) {
     // إصلاح 0.1.30: ابعث للاثنين — قبل كانت الإجابة تروح لتبويب إعدادات
     // مخفي والقائمة المفتوحة ما يوصلها والو (prof/ext بانوا ما يخدموش).
@@ -1520,6 +1660,8 @@ fn main() {
         .filter_map(|l| l.split_once('|').map(|(i, n)| (i.to_string(), n.to_string())))
         .filter(|(i, n)| !i.is_empty() && !n.is_empty()).take(12).collect();
     let hist_file = dir.join("history.json");
+    let api_file = dir.join("assistant.json");
+    let mut api_cfg = api_load(&api_file);
     let mut history: Vec<serde_json::Value> = std::fs::read_to_string(&hist_file).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let mut last_dl: Option<std::path::PathBuf> = None;
@@ -1704,6 +1846,18 @@ fn main() {
                 }
                 return;
             }
+            Event::UserEvent(Ev::ApiDone(j)) => {
+                let r: serde_json::Value = serde_json::from_str(&j).unwrap_or(json!({}));
+                let provider = r.get("provider").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                if API_PROVS.contains(&provider.as_str()) {
+                    let ok = r.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+                    api_cfg["providers"][&provider]["status"] = json!(if ok { "connected" } else { "error" });
+                    let _ = api_persist(&api_file, &api_cfg);
+                }
+                panel_js(&tabs, &popup, &format!("{};typeof apiDone=='function'&&apiDone({})",
+                    api_state_js(&api_cfg, "", ""), r));
+                return;
+            }
             Event::UserEvent(Ev::Cmd(c)) => {
                 let (cmd, arg) = c.split_once('|').unwrap_or((&c, ""));
                 let cur = tabs.iter().position(|t| t.id == active);
@@ -1850,17 +2004,26 @@ fn main() {
                         panel_js(&tabs, &popup, &lite_js(&tabs, sleep_mins, startup_ms, blocked)); }
                     "favget" => { panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites))); }
                     "favtoggle" => { let url = current_url();
-                        if !cur_priv && url.starts_with("http") {
-                            if favorites.iter().any(|f| f["url"] == url.as_str()) {
-                                favorites.retain(|f| f["url"] != url.as_str());
-                            } else {
+                        // المفضلة موجودة من 0.1.15؛ 0.1.35 يخليها باينة:
+                        // Ctrl+D + نجمة معمّرة + رسالة، والخاص/بروفايل آخر
+                        // ما يحفظش (بلا تسرب) مع شرح واضح.
+                        if cur_priv {
+                            let _ = ui.evaluate_script("favMsg('bmPrivate')");
+                        } else if !url.starts_with("http") {
+                            let _ = ui.evaluate_script("favMsg('bmNoPage')");
+                        } else {
+                            let added = !favorites.iter().any(|f| f["url"] == url.as_str());
+                            if added {
                                 let title = web_idx.map(|i| tabs[i].title.clone()).unwrap_or_else(|| url.clone());
                                 favorites.insert(0, json!({"title": title, "url": url, "ts": now_secs()}));
                                 favorites.truncate(200);
+                            } else {
+                                favorites.retain(|f| f["url"] != url.as_str());
                             }
                             let _ = std::fs::create_dir_all(&dir);
                             let _ = std::fs::write(&fav_file, serde_json::to_string(&favorites).unwrap_or_default());
                             panel_js(&tabs, &popup, &format!("setFavs({})", json!(favorites)));
+                            let _ = ui.evaluate_script(if added { "favMsg('bmAdded')" } else { "favMsg('bmRemoved')" });
                         } }
                     "favdel" => { favorites.retain(|f| f["url"] != arg);
                         let _ = std::fs::write(&fav_file, serde_json::to_string(&favorites).unwrap_or_default());
@@ -2026,6 +2189,29 @@ fn main() {
                             for t in &tabs { if !t.settings { let _ = t.view.evaluate_script(&format!("window.__extSet&&__extSet({},{on})", json!(arg))); } }
                             panel_js(&tabs, &popup, &format!("setExt({})", json!(ext)));
                         } }
+                    "apiget" => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, "", "")); }
+                    "apisave" => { match api_apply_save(&mut api_cfg, arg) {
+                        Ok(provider) => { let ok = api_persist(&api_file, &api_cfg);
+                            panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "saved" } else { "savefail" }, &provider)); }
+                        Err(e) => { panel_js(&tabs, &popup, &api_state_js(&api_cfg, &e, "")); } } }
+                    "apidel" if API_PROVS.contains(&arg) => {
+                        api_cfg["providers"][arg] = json!({"key": "", "model": "", "base": "", "status": "untested"});
+                        let ok = api_persist(&api_file, &api_cfg);
+                        panel_js(&tabs, &popup, &api_state_js(&api_cfg, if ok { "deleted" } else { "savefail" }, arg)); }
+                    "apitest" => { match api_apply_save(&mut api_cfg, arg) {
+                        Ok(provider) => { let _ = api_persist(&api_file, &api_cfg);
+                            let prompt: String = serde_json::from_str::<serde_json::Value>(arg).ok()
+                                .and_then(|v| v.get("prompt").and_then(|x| x.as_str()).map(|x| x.chars().take(200).collect()))
+                                .unwrap_or_else(|| "Say OK".into());
+                            api_spawn(&p, api_cfg.clone(), provider, 0, true,
+                                json!([{"role": "user", "content": prompt}])); }
+                        Err(e) => { panel_js(&tabs, &popup, &format!("{};typeof apiDone=='function'&&apiDone({})",
+                            api_state_js(&api_cfg, &e, ""), json!({"id": 0, "test": true, "provider": api_cfg["active"], "ok": false, "error": "nokey"}))); } } }
+                    "apichat" => { let v: serde_json::Value = serde_json::from_str(arg).unwrap_or(json!({}));
+                        let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+                        let provider = api_cfg.get("active").and_then(|x| x.as_str()).unwrap_or("anthropic").to_string();
+                        api_spawn(&p, api_cfg.clone(), provider, id, false,
+                            v.get("messages").cloned().unwrap_or(json!([]))); }
                     "profget" => { panel_js(&tabs, &popup, &prof_js(&profiles, &cur_prof)); }
                     "profnew" => { let name: String = arg.trim().replace('|', " ").chars().take(32).collect::<String>().trim().to_string();
                         if !name.is_empty() && profiles.len() < 12 {
