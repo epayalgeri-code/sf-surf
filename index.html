@@ -1,446 +1,198 @@
-<!DOCTYPE html>
-<html lang="fr" dir="ltr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SF Surf — Navigateur léger, rapide et sûr</title>
-<meta name="description" content="SF Surf, navigateur libre et non lucratif, léger, rapide et sûr. Développé par Fouad, développeur algérien.">
+<!doctype html>
+<html lang="fr" dir="ltr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SF Surf — Léger. Rapide. Sûr.</title>
+<meta name="description" content="SF Surf, navigateur non lucratif développé par Fouad, développeur algérien. Léger, rapide, sûr, sans publicités ni tracking.">
+<link rel="icon" href="assets/icon.svg">
 <style>
-:root{--green:#0a8a4a;--green2:#12c46a;--red:#e0393e;--ink:#0b0f0d;--mut:#5c6660;--bg:#fbfdfb;--card:#fff;--line:#e6ede8;--dark:#070b09}
+:root{--ink:#101613;--mut:#5c665f;--line:#e3e8e4;--soft:#f5f8f5;--green:#009444;--green-d:#007a38;--red:#d21034;--dark:#0c120e;--ease:cubic-bezier(.22,1,.36,1);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;align-items:center;gap:18px;padding:14px clamp(18px,5vw,56px);background:rgba(251,253,251,.72);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border-bottom:1px solid rgba(0,0,0,.05)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em}
-.logo i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--green2),var(--green));display:grid;place-items:center;color:#fff;font-style:normal;font-size:15px;box-shadow:0 6px 16px rgba(10,138,74,.35)}
-.logo b{color:var(--red)}
-nav .sp{flex:1}
-nav a.nl{font-size:14px;color:var(--mut);font-weight:550}
-nav a.nl:hover{color:var(--ink)}
-.langs{display:flex;gap:2px;background:#eef3ef;border-radius:99px;padding:3px}
-.langs button{border:0;background:transparent;padding:5px 12px;border-radius:99px;font:inherit;font-size:13px;font-weight:650;color:var(--mut);cursor:pointer}
-.langs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.12)}
-.cta{background:var(--green);color:#fff!important;padding:9px 18px;border-radius:99px;font-weight:700;font-size:14px;box-shadow:0 8px 20px rgba(10,138,74,.35)}
-@media(max-width:760px){nav a.nl{display:none}}
-section{padding:clamp(90px,14vh,170px) clamp(20px,6vw,72px);max-width:1280px;margin:auto}
-.eyebrow{color:var(--green);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:13px;text-align:center}
-h1{font-size:clamp(52px,10.5vw,138px);line-height:.98;letter-spacing:-.045em;font-weight:850;text-align:center}
-h2{font-size:clamp(40px,7vw,88px);line-height:1.02;letter-spacing:-.04em;font-weight:850;text-align:center}
-.grad{background:linear-gradient(92deg,var(--green) 10%,var(--green2) 45%,var(--red) 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{max-width:720px;margin:28px auto 0;text-align:center;font-size:clamp(18px,2.4vw,24px);line-height:1.5;color:var(--mut);font-weight:500}
-.hero{padding-top:clamp(150px,20vh,220px);padding-bottom:40px}
-.hero .btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:40px}
-.btn{padding:15px 30px;border-radius:99px;font-weight:750;font-size:16px;transition:transform .25s}
-.btn:hover{transform:translateY(-2px)}
-.btn.p{background:var(--green);color:#fff;box-shadow:0 14px 32px rgba(10,138,74,.4)}
-.btn.s{background:#fff;border:1px solid var(--line)}
-/* sticky build scene */
-.build{height:340vh;max-width:none;padding:0}
-.sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:90px 20px 30px;overflow:hidden}
-.sticky h2{font-size:clamp(34px,5.5vw,68px)}
-.cap{margin-top:16px;color:var(--mut);font-size:clamp(16px,2vw,20px);text-align:center;min-height:1.6em;font-weight:550;transition:opacity .3s}
-.browser{margin-top:38px;width:min(920px,94vw);aspect-ratio:16/9.4;background:#fff;border-radius:22px;border:1px solid var(--line);box-shadow:0 50px 110px rgba(7,40,24,.18),0 8px 24px rgba(7,40,24,.08);overflow:hidden;transform-origin:50% 100%}
-.bbar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#f3f7f4;border-bottom:1px solid var(--line)}
-.dot{width:12px;height:12px;border-radius:50%}
-.tabs{display:flex;gap:6px;margin-inline-start:14px;flex:1;overflow:hidden}
-.tab{padding:7px 16px;border-radius:9px 9px 0 0;background:#e4ede6;font-size:12.5px;font-weight:650;color:var(--mut);white-space:nowrap;opacity:0;transform:translateY(14px)}
-.tab.act{background:#fff;color:var(--ink)}
-.addr{margin:14px 18px 0;background:#f3f7f4;border:1px solid var(--line);border-radius:12px;padding:11px 16px;font-size:14px;color:var(--mut);display:flex;gap:9px;align-items:center}
-.addr b{color:var(--green)}
-.bbody{padding:26px 30px;display:grid;grid-template-columns:1.5fr 1fr;gap:22px}
-.skel div{height:15px;border-radius:6px;background:linear-gradient(90deg,#e8f0ea,#f4f8f5);margin-bottom:13px}
-.skel div:nth-child(1){height:34px;width:72%;background:linear-gradient(90deg,#cdeeda,#e7f6ec)}
-.skel div:nth-child(2){width:92%}.skel div:nth-child(3){width:84%}.skel div:nth-child(4){width:60%}
-.chips{display:flex;flex-direction:column;gap:12px}
-.chip{display:flex;gap:11px;align-items:center;background:#f7fbf8;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-weight:700;font-size:14.5px;opacity:0;transform:translateY(22px) scale(.96)}
-.chip i{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;font-style:normal;color:#fff;font-size:16px}
-.chip small{display:block;color:var(--mut);font-weight:550;font-size:12px;margin-top:2px}
-@media(max-width:680px){.bbody{grid-template-columns:1fr}.skel{display:none}.browser{aspect-ratio:auto}}
-/* numbers */
-.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:64px}
-.num{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:38px 26px;text-align:center}
-.num b{font-size:clamp(48px,6vw,76px);letter-spacing:-.04em;font-weight:850}
-.num span{display:block;margin-top:8px;color:var(--mut);font-weight:600}
-/* feature scenes */
-.feat{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,6vw,90px);align-items:center}
-.feat h2{text-align:start;font-size:clamp(36px,5.2vw,64px)}
-.feat .eyebrow{text-align:start}
-.feat p{margin-top:22px;font-size:19px;line-height:1.65;color:var(--mut);font-weight:500}
-.feat .note{margin-top:16px;font-size:14.5px;color:var(--red);font-weight:650}
-.visual{aspect-ratio:1/.82;border-radius:32px;display:grid;place-items:center;font-size:clamp(80px,12vw,150px);color:#fff;box-shadow:0 40px 80px rgba(7,40,24,.16)}
-.v1{background:linear-gradient(145deg,#0d2b1c,#0a8a4a 70%,#12c46a)}
-.v2{background:linear-gradient(145deg,#160b0c,#8f1d22 65%,#e0393e)}
-.v3{background:linear-gradient(145deg,#0b1410,#14532d 60%,#0a8a4a)}
-@media(max-width:820px){.feat{grid-template-columns:1fr}.feat h2,.feat .eyebrow{text-align:center}}
-.dark{background:var(--dark);color:#eef6f0;max-width:none}
-.dark .inner{max-width:1280px;margin:auto}
-.dark p{color:#a9bcb0}
-.dark .eyebrow{color:var(--green2)}
-/* platforms stacking */
-.plat{height:auto}
-.pcard{position:sticky;top:96px;border-radius:34px;padding:clamp(34px,5vw,60px);margin-top:26px;color:#fff;min-height:340px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 -18px 50px rgba(0,0,0,.18)}
-.pcard h3{font-size:clamp(38px,6vw,72px);letter-spacing:-.035em;font-weight:850}
-.pcard p{margin-top:12px;font-size:18px;line-height:1.55;max-width:640px;opacity:.92;font-weight:500}
-.pcard a{align-self:flex-start;margin-top:26px;background:#fff;color:var(--ink);padding:13px 26px;border-radius:99px;font-weight:800}
-.pw{background:linear-gradient(140deg,#07271a,#0a8a4a)}
-.pa{background:linear-gradient(140deg,#123524,#12a35c)}
-.pi{background:linear-gradient(140deg,#1a0d0e,#b02a30)}
-.pp{background:linear-gradient(140deg,#0d1f16,#0a8a4a 55%,#e0393e 130%)}
-.coffee{text-align:center}
-.coffee a{display:inline-block;margin-top:34px;background:var(--red);color:#fff;padding:16px 34px;border-radius:99px;font-weight:800;font-size:17px;box-shadow:0 16px 36px rgba(224,57,62,.4)}
-footer{padding:60px clamp(20px,6vw,72px);border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;align-items:center;color:var(--mut);font-size:14.5px;font-weight:550}
-footer .sp{flex:1}
-.reveal{opacity:0;transform:translateY(46px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
-.reveal.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.reveal,.tab,.chip{opacity:1!important;transform:none!important}.build{height:auto}.sticky{position:static;height:auto}}
-
-/* ===== premium visuals v3 ===== */
-body{background:radial-gradient(1100px 620px at 85% -5%,rgba(18,196,106,.14),transparent 60%),radial-gradient(900px 560px at 8% 4%,rgba(224,57,62,.09),transparent 60%),var(--bg)}
-.hero{position:relative}
-.hero:before{content:"";position:absolute;inset:90px 4% auto;height:560px;border-radius:50%;background:conic-gradient(from 200deg,rgba(18,196,106,.20),rgba(224,57,62,.13),rgba(18,196,106,.05),rgba(18,196,106,.20));filter:blur(70px);opacity:.75;pointer-events:none;animation:aurora 14s ease-in-out infinite alternate}
-@keyframes aurora{from{transform:rotate(-4deg) scale(1)}to{transform:rotate(5deg) scale(1.09)}}
-.hero>*{position:relative}
-.logo i{background:linear-gradient(140deg,#17d977,var(--green) 55%,#075c30);box-shadow:0 8px 20px rgba(10,138,74,.42),inset 0 1px 0 rgba(255,255,255,.55)}
-/* device trio showcase */
-.showcase{padding-top:30px;padding-bottom:10px;perspective:1600px}
-.stage{position:relative;height:min(560px,72vw);max-width:1120px;margin:auto;direction:ltr}
-.stage .glow{position:absolute;inset:auto 6% 2%;height:120px;background:radial-gradient(50% 100% at 50% 50%,rgba(10,138,74,.34),transparent 70%);filter:blur(18px)}
-.laptop{position:absolute;left:50%;bottom:9%;width:min(760px,86%);transform:translateX(-50%);z-index:2}
-.lscreen{background:#0a0f0c;border-radius:24px 24px 8px 8px;padding:12px 12px 16px;box-shadow:0 60px 120px rgba(7,40,24,.30),0 14px 34px rgba(7,40,24,.18),inset 0 0 0 1px #26332a}
-.lscreen .cam{width:7px;height:7px;border-radius:50%;background:#2c3a30;margin:0 auto 8px;box-shadow:inset 0 0 2px #57e389}
-.lbase{height:16px;margin:0 -4.5%;background:linear-gradient(#d9e2db,#aebbb2 55%,#8b998f);border-radius:4px 4px 18px 18px;box-shadow:0 22px 34px rgba(7,40,24,.28);position:relative}
-.lbase:before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);width:17%;height:6px;background:#93a398;border-radius:0 0 10px 10px}
-.mini{background:#fff;border-radius:12px;overflow:hidden;text-align:left}
-.mbar{display:flex;align-items:center;gap:6px;background:#eef4f0;padding:9px 12px;border-bottom:1px solid var(--line)}
-.mdot{width:9px;height:9px;border-radius:50%}
-.mtab{margin-left:8px;background:#fff;border-radius:8px 8px 0 0;padding:5px 13px;font-size:11px;font-weight:750;box-shadow:0 -2px 8px rgba(0,0,0,.05)}
-.mtab.dim{background:#dde8df;color:var(--mut);box-shadow:none}
-.maddr{margin:11px 14px 0;background:#f2f7f3;border:1px solid var(--line);border-radius:99px;padding:8px 15px;font-size:12px;color:var(--mut);display:flex;gap:8px;align-items:center}
-.maddr b{color:var(--green)}
-.mbody{display:grid;grid-template-columns:1.55fr 1fr;gap:15px;padding:16px}
-.mhero{border-radius:16px;min-height:170px;padding:20px;color:#fff;background:linear-gradient(135deg,#07301d,#0a8a4a 58%,#17d977);position:relative;overflow:hidden}
-.mhero:after{content:"";position:absolute;width:230px;height:230px;border-radius:50%;right:-70px;top:-90px;background:radial-gradient(circle,rgba(255,255,255,.42),transparent 65%)}
-.mhero h4{font-size:clamp(20px,3.4vw,34px);letter-spacing:-.03em;line-height:1.05;max-width:75%}
-.mhero p{margin-top:10px;font-size:12.5px;opacity:.88;max-width:72%;line-height:1.5}
-.mhero span{display:inline-block;margin-top:16px;background:#fff;color:#075c30;font-weight:800;font-size:12px;padding:8px 16px;border-radius:99px}
-.mcards{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:13px}
-.mcard{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fbfdfb}
-.mcard i{display:block;height:44px;border-radius:9px;margin-bottom:9px}
-.mcard b{font-size:12px}.mcard small{display:block;color:var(--mut);font-size:10.5px;margin-top:3px;line-height:1.4}
-.mside{display:flex;flex-direction:column;gap:11px}
-.mrow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);background:#f7fbf8;border-radius:14px;padding:11px 12px}
-.mrow i{width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;color:#fff}
-.mrow b{font-size:12px;display:block}.mrow small{font-size:10.5px;color:var(--mut)}
-.mvideo{border-radius:14px;min-height:92px;background:linear-gradient(140deg,#17090a,#8f1d22 60%,#e0393e);display:grid;place-items:center;color:#fff;position:relative;overflow:hidden}
-.mvideo:after{content:"";position:absolute;inset:auto 0 0;height:5px;background:linear-gradient(90deg,#fff 38%,rgba(255,255,255,.35) 38%)}
-.play{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;box-shadow:0 12px 28px rgba(0,0,0,.35)}
-.phone{position:absolute;bottom:4%;width:min(196px,27vw);aspect-ratio:9/18.6;background:#0a0f0c;border-radius:34px;padding:9px;box-shadow:0 46px 90px rgba(7,40,24,.34),inset 0 0 0 1px #2a382e;z-index:3}
-.phone.left{left:1.5%;transform:rotate(-6deg)}
-.phone.right{right:1.5%;transform:rotate(6deg)}
-.pscreen{background:#fff;height:100%;border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
-.notch{width:38%;height:17px;background:#0a0f0c;border-radius:0 0 12px 12px;margin:0 auto}
-.punch{width:11px;height:11px;background:#0a0f0c;border-radius:50%;margin:7px auto 0}
-.phead{padding:12px 14px 4px;display:flex;align-items:center;gap:7px;font-weight:850;font-size:13px}
-.phead i{width:22px;height:22px;border-radius:7px;background:linear-gradient(140deg,#17d977,var(--green));color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px}
-.paddr{margin:9px 12px;background:#f2f7f3;border:1px solid var(--line);border-radius:99px;padding:7px 11px;font-size:10px;color:var(--mut)}
-.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:4px 12px}
-.ptile{border-radius:14px;padding:11px;color:#fff;min-height:74px}
-.ptile b{font-size:11px;display:block}.ptile small{font-size:9px;opacity:.88;line-height:1.35;display:block;margin-top:4px}
-.plist{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-.plist div{display:flex;gap:8px;align-items:center;font-size:10px;font-weight:700}
-.plist i{width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;color:#fff;font-style:normal}
-.ptabs{margin-top:auto;display:flex;justify-content:space-around;padding:11px 8px 14px;border-top:1px solid var(--line);color:var(--mut)}
-.float-chip{position:absolute;z-index:4;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(1.7);-webkit-backdrop-filter:blur(16px) saturate(1.7);border:1px solid rgba(255,255,255,.85);border-radius:18px;padding:12px 16px;box-shadow:0 24px 50px rgba(7,40,24,.20);font-weight:800;font-size:13px}
-.float-chip small{display:block;color:var(--mut);font-weight:600;font-size:11px}
-.float-chip i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;flex:none}
-.fc1{top:4%;left:4%}.fc2{top:12%;right:3%}.fc3{bottom:26%;right:6%}
-@keyframes floaty{from{transform:translateY(-7px)}to{transform:translateY(9px)}}
-.float-chip{animation:floaty 5.5s ease-in-out infinite alternate}
-.fc2{animation-delay:-2s}.fc3{animation-delay:-3.6s}
-@media(max-width:760px){.fc3{display:none}.float-chip{font-size:11px;padding:9px 12px}.stage{height:520px}.laptop{width:96%}.phone{width:31vw}.mside{display:none}.mbody{grid-template-columns:1fr}}
-/* marquee */
-.marquee{overflow:hidden;padding:26px 0;border-block:1px solid var(--line);background:rgba(255,255,255,.55);direction:ltr}
-.mtrack{display:flex;gap:14px;width:max-content;animation:scrollx 30s linear infinite}
-.mtrack span{white-space:nowrap;font-weight:800;font-size:15px;padding:11px 22px;border-radius:99px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 18px rgba(7,40,24,.06)}
-.mtrack span:nth-child(odd){color:var(--green)}.mtrack span:nth-child(even){color:var(--red)}
-@keyframes scrollx{to{transform:translateX(-50%)}}
-/* richer build browser */
-.browser{border-radius:26px;box-shadow:0 70px 140px rgba(7,40,24,.24),0 10px 30px rgba(7,40,24,.10),inset 0 1px 0 #fff}
-.bbody .skel div{box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
-.chip{box-shadow:0 12px 28px rgba(7,40,24,.08)}
-/* feature SVG scenes */
-.visual{position:relative;overflow:hidden;padding:0}
-.visual svg{width:100%;height:100%;display:block}
-.visual:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.20),transparent 42%);pointer-events:none}
-/* numbers */
-.num{box-shadow:0 18px 42px rgba(7,40,24,.07);transition:transform .35s}
-.num:hover{transform:translateY(-6px)}
-.num b{background:linear-gradient(92deg,var(--green),var(--green2) 55%,var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
-.dark .num b{background:none;-webkit-background-clip:initial;color:#eef6f0}
-.num .nic{width:52px;height:52px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#17d977,var(--green));box-shadow:0 14px 28px rgba(10,138,74,.34)}
-/* platform cards with devices */
-.pcard{overflow:hidden;isolation:isolate}
-.pcard:before{content:"";position:absolute;width:560px;height:560px;border-radius:50%;right:-170px;top:-240px;background:radial-gradient(circle,rgba(255,255,255,.30),transparent 65%);z-index:-1}
-.pcard .pdev{position:absolute;right:clamp(18px,5vw,64px);bottom:0;direction:ltr;filter:drop-shadow(0 34px 44px rgba(0,0,0,.34))}
-[dir=rtl] .pcard .pdev{right:auto;left:clamp(18px,5vw,64px)}
-.pcard p,.pcard h3,.pcard a{position:relative;z-index:2}
-.pcard p{max-width:min(620px,58%)}
-.dev-laptop{width:min(430px,42vw)}
-.dev-phone{width:min(172px,24vw);position:relative;bottom:-14px}
-@media(max-width:820px){.pcard .pdev{opacity:.34}.pcard p{max-width:100%}}
-/* coffee + footer polish */
-.coffee{background:radial-gradient(700px 380px at 50% 0%,rgba(224,57,62,.13),transparent 65%)}
-@media(prefers-reduced-motion:reduce){.float-chip,.mtrack,.hero:before{animation:none!important}}
-</style>
-</head>
-<body>
-<nav>
-  <a class="logo" href="#"><i>S</i>SF&nbsp;<b>Surf</b></a>
-  <span class="sp"></span>
-  <a class="nl" href="#features" data-i="n1"></a>
-  <a class="nl" href="#platforms" data-i="n2"></a>
-  <a class="nl" href="#transparency" data-i="n3"></a>
-  <div class="langs"><button data-l="fr">FR</button><button data-l="ar">عربي</button><button data-l="en">EN</button></div>
-  <a class="cta" href="#platforms" data-i="n4"></a>
-</nav>
-
-<section class="hero">
-  <p class="eyebrow reveal" data-i="e0"></p>
-  <h1 class="reveal"><span data-i="h1a"></span><br><span class="grad" data-i="h1b"></span></h1>
-  <p class="sub reveal" data-i="sub"></p>
-  <div class="btns reveal">
-    <a class="btn p" href="https://apps.microsoft.com/detail/9PDLX70G5S5Z" data-i="b1"></a>
-    <a class="btn s" href="https://epayalgeri-code.github.io/sf-surf/pwa/" data-i="b2"></a>
-  </div>
+body{font-family:var(--font);color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--green);color:#fff}a{color:inherit;text-decoration:none}img{max-width:100%;display:block}
+#prog{position:fixed;inset:0 auto auto 0;height:3px;width:0;background:linear-gradient(90deg,var(--green) 70%,var(--red));z-index:60}
+nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(255,255,255,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{max-width:1180px;margin:auto;padding:12px 22px;display:flex;align-items:center;gap:24px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.02em}.logo b{color:var(--green)}.logo i{font-style:normal;color:var(--red)}.logo svg{width:30px;height:30px}
+.nav-links{display:flex;gap:22px;margin-inline-start:auto;font-size:14px;font-weight:600;color:var(--mut)}
+.nav-links a{position:relative;padding:4px 0}.nav-links a::after{content:"";position:absolute;inset:auto 0 0 0;height:2px;background:var(--green);transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease)}
+[dir=rtl] .nav-links a::after{transform-origin:right}.nav-links a:hover{color:var(--ink)}.nav-links a:hover::after{transform:scaleX(1)}
+.lang{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.lang button{border:0;background:none;padding:6px 11px;font:700 12px var(--font);cursor:pointer;color:var(--mut);transition:.25s}.lang button.on{background:var(--ink);color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--green);color:#fff;font-weight:700;font-size:15px;padding:13px 24px;border-radius:99px;transition:transform .3s var(--ease),background .3s,box-shadow .3s;box-shadow:0 8px 24px rgba(0,148,68,.25)}
+.btn:hover{background:var(--green-d);transform:translateY(-2px);box-shadow:0 14px 32px rgba(0,148,68,.3)}.btn:active{transform:scale(.98)}
+.btn .arr{transition:transform .3s var(--ease)}.btn:hover .arr{transform:translateX(4px)}
+[dir=rtl] .btn .arr{transform:scaleX(-1)}[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line);box-shadow:none}.btn.ghost:hover{border-color:var(--ink)}
+.btn.small{padding:9px 18px;font-size:13.5px}
+.hero{padding:158px 22px 0;text-align:center;max-width:1180px;margin:auto}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green-d)}
+.eyebrow::before,.eyebrow::after{content:"";width:26px;height:1px;background:var(--green)}
+h1{font-size:clamp(52px,9.5vw,124px);line-height:.98;letter-spacing:-.035em;font-weight:850;margin:20px 0 8px}
+h1 .w{display:inline-block;overflow:hidden;vertical-align:bottom}h1 .w>span{display:inline-block;transform:translateY(110%);animation:rise 1s var(--ease) forwards}
+h1 .w:nth-child(2)>span{animation-delay:.12s}h1 .w:nth-child(3)>span{animation-delay:.24s}@keyframes rise{to{transform:none}}
+h1 .accent{color:var(--green)}h1 .accent2{color:var(--red)}
+.sub{font-size:clamp(17px,2.2vw,21px);color:var(--mut);max-width:640px;margin:14px auto 30px;line-height:1.55}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.fade{opacity:0;animation:fade 1s var(--ease) .45s forwards}@keyframes fade{to{opacity:1}}
+.stage{max-width:1080px;margin:64px auto 0;padding:0 22px;perspective:1400px}
+.frame{border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 40px 90px rgba(12,30,18,.16);transform:rotateX(9deg) translateY(30px) scale(.97);transform-origin:top center;will-change:transform;background:#fff}
+.caption{text-align:center;color:var(--mut);font-size:13px;margin-top:16px}
+.numbers{max-width:1080px;margin:110px auto 0;padding:0 22px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.num{padding:34px 10px;text-align:center;border-inline-end:1px solid var(--line)}.num:last-child{border-inline-end:0}
+.num b{font-size:clamp(40px,5.5vw,64px);letter-spacing:-.03em;font-weight:850;display:block}.num b em{font-style:normal;color:var(--green)}
+.num span{color:var(--mut);font-size:14px;font-weight:600}
+.scene{max-width:1080px;margin:auto;padding:130px 22px 0;display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+.scene.flip>.txt{order:2}.kick{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--green-d)}
+h2{font-size:clamp(36px,5vw,58px);line-height:1.05;letter-spacing:-.03em;font-weight:850;margin:14px 0 16px}
+.scene p{color:var(--mut);font-size:17.5px;line-height:1.65;max-width:46ch}
+.honest{margin-top:18px;font-size:14px;font-weight:650;color:var(--ink);border-inline-start:3px solid var(--red);padding-inline-start:14px}
+.visual{background:var(--soft);border:1px solid var(--line);border-radius:28px;min-height:380px;display:grid;place-items:center;padding:44px;overflow:hidden}
+.visual svg{width:min(300px,80%)}
+.shield-path{stroke-dasharray:600;stroke-dashoffset:600}.inview .shield-path{animation:draw 1.6s var(--ease) forwards}
+.check-path{stroke-dasharray:120;stroke-dashoffset:120}.inview .check-path{animation:draw .7s var(--ease) 1.1s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pulse-ring{transform-origin:center;opacity:0}.inview .pulse-ring{animation:pulse 2.6s var(--ease) 1.4s infinite}
+@keyframes pulse{0%{transform:scale(.72);opacity:.5}70%,100%{transform:scale(1.12);opacity:0}}
+.pin{display:flex;gap:16px;justify-content:center;margin:8px 0 30px}.pin i{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--ink)}
+.inview .pin i{animation:fill .4s var(--ease) forwards}.inview .pin i:nth-child(2){animation-delay:.35s}.inview .pin i:nth-child(3){animation-delay:.7s}.inview .pin i:nth-child(4){animation-delay:1.05s}
+@keyframes fill{to{background:var(--green);border-color:var(--green);transform:scale(1.15)}}
+.switch-row{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-top:12px;font-weight:700;font-size:15px;width:min(360px,100%)}
+.sw{width:52px;height:30px;border-radius:99px;background:#d8ded9;position:relative;flex:none;transition:background .4s}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .45s var(--ease)}
+.inview .sw.on{background:var(--green)}.inview .sw.on::after{transform:translateX(22px)}[dir=rtl] .inview .sw.on::after{transform:translateX(-22px)}
+.needle{transform-origin:150px 150px;transform:rotate(-115deg)}.inview .needle{animation:sweep 1.8s var(--ease) .2s forwards}
+@keyframes sweep{55%{transform:rotate(78deg)}75%{transform:rotate(58deg)}100%{transform:rotate(66deg)}}
+.speed-num{font-size:44px;font-weight:850;letter-spacing:-.03em;text-align:center;margin-top:6px}.speed-num small{font-size:15px;color:var(--mut);font-weight:650}
+.rv{opacity:0;transform:translateY(38px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv-l{opacity:0;transform:translateX(-44px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv-r{opacity:0;transform:translateX(44px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+[dir=rtl] .rv-l{transform:translateX(44px)}[dir=rtl] .rv-r{transform:translateX(-44px)}
+.rv.inview,.rv-l.inview,.rv-r.inview{opacity:1;transform:none}
+.platforms{max-width:1080px;margin:auto;padding:140px 22px 0}.platforms h2{text-align:center}
+.platforms .lead{text-align:center;color:var(--mut);font-size:17px;margin-bottom:56px}
+.card{position:sticky;top:96px;background:#fff;border:1px solid var(--line);border-radius:28px;padding:44px;display:grid;grid-template-columns:1fr auto;gap:30px;align-items:center;margin-bottom:22px;box-shadow:0 -12px 40px rgba(12,30,18,.07)}
+.card h3{font-size:32px;letter-spacing:-.025em;font-weight:850;display:flex;align-items:center;gap:14px}.card h3 svg{width:34px;height:34px}
+.card p{color:var(--mut);line-height:1.6;margin-top:10px;max-width:56ch;font-size:16px}
+.tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:99px;background:var(--soft);color:var(--green-d);margin-bottom:14px}.tag.red{color:var(--red)}
+.dark{background:var(--dark);color:#eef3ee;margin-top:150px;padding:120px 22px}.dark-in{max-width:1080px;margin:auto}
+.dark h2{color:#fff}.dark p{color:#a9b6ab;font-size:17.5px;line-height:1.7;max-width:62ch}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#223026;border:1px solid #223026;border-radius:20px;overflow:hidden;margin:52px 0}
+.fact{background:var(--dark);padding:30px}.fact b{display:block;font-size:17px;margin-bottom:8px;color:#fff}.fact span{color:#a9b6ab;font-size:14.5px;line-height:1.6}
+.dark .links{display:flex;gap:12px;flex-wrap:wrap}.btn.line{background:none;border:1px solid #33453a;color:#fff;box-shadow:none}.btn.line:hover{border-color:#fff}
+footer{padding:44px 22px;text-align:center;color:var(--mut);font-size:14px;line-height:2}footer .flogo{font-weight:850;color:var(--ink);font-size:17px}
+@media(max-width:820px){.nav-links{display:none}.scene{grid-template-columns:1fr;gap:36px;padding-top:90px}.scene.flip>.txt{order:0}.numbers{grid-template-columns:repeat(2,1fr)}.num{border-bottom:1px solid var(--line)}.card{grid-template-columns:1fr;padding:32px;top:80px}.facts{grid-template-columns:1fr}.hero{padding-top:126px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.rv,.rv-l,.rv-r,.fade{opacity:1;transform:none}h1 .w>span{transform:none}.frame{transform:none}.shield-path,.check-path{stroke-dashoffset:0}.needle{transform:rotate(66deg)}.pin i{background:var(--green);border-color:var(--green)}.sw.on{background:var(--green)}}
+</style></head><body>
+<div id="prog"></div>
+<nav><div class="nav-in">
+<a class="logo" href="#"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M62 12H34a16 16 0 0 0-6 31l22 8a8 8 0 0 1-3 15H20l-8 22h40a18 18 0 0 0 6-35L36 45a8 8 0 0 1 3-15h31z" fill="#009444"/><path d="M58 12h34l-7 18H66l-3 12h17l-6 16H58L46 88H24z" fill="#d21034" opacity=".92"/></svg><span><b>SF</b> <i>Surf</i></span></a>
+<div class="nav-links"><a href="#safety" data-i="n1">Sécurité</a><a href="#family" data-i="n2">Famille</a><a href="#speed" data-i="n3">Vitesse</a><a href="#platforms" data-i="n4">Plateformes</a><a href="#transparency" data-i="n5">Transparence</a></div>
+<div class="lang" role="group" aria-label="Language"><button data-lang="fr" class="on">FR</button><button data-lang="ar">عربي</button><button data-lang="en">EN</button></div>
+<a class="btn small" href="https://apps.microsoft.com/detail/9PDLX70G5S5Z" data-i="dl">Télécharger</a>
+</div></nav>
+<header class="hero">
+<div class="eyebrow fade" data-i="eye">Non lucratif · Algérie</div>
+<h1><span class="w"><span data-i="h1a">Léger.</span></span> <span class="w"><span class="accent" data-i="h1b">Rapide.</span></span> <span class="w"><span class="accent2" data-i="h1c">Sûr.</span></span></h1>
+<p class="sub fade" data-i="sub">Un navigateur au service des gens : pas de publicités, pas de tracking, pas de vente de données. Développé par Fouad, développeur algérien.</p>
+<div class="cta fade"><a class="btn" href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><span data-i="cta1">Obtenir sur Microsoft Store</span><span class="arr">→</span></a><a class="btn ghost" href="#platforms" data-i="cta2">Toutes les plateformes</a></div>
+</header>
+<div class="stage"><div class="frame" id="frame"><img src="data:image/webp;base64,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" alt="SF Surf — capture réelle du navigateur" width="1280" height="688"></div><p class="caption" data-i="cap">Capture réelle de SF Surf sur Windows — pas une illustration.</p></div>
+<section class="numbers rv">
+<div class="num"><b><em data-count="7">7</em></b><span data-i="s1">langues, dont l'arabe RTL</span></div>
+<div class="num"><b><em data-count="4">4</em></b><span data-i="s2">plateformes</span></div>
+<div class="num"><b data-count="0">0</b><span data-i="s3">publicité</span></div>
+<div class="num"><b data-count="0">0</b><span data-i="s4">tracking, compte, vente de données</span></div>
 </section>
-
-
-<section class="showcase reveal" aria-hidden="true">
- <div class="stage" id="stage">
-  <div class="glow"></div>
-  <div class="float-chip fc1" data-par="18"><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span>Safe Shield<small data-i="c4s"></small></span></div>
-  <div class="float-chip fc2" data-par="-24"><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span><span data-i="c2"></span><small data-i="c2s"></small></span></div>
-  <div class="float-chip fc3" data-par="12"><i style="background:#14532d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" fill="currentColor" stroke="none"/></svg></i><span><span data-i="c3"></span><small data-i="c3s"></small></span></div>
-  <div class="phone left" data-par="-14"><div class="pscreen"><div class="punch"></div>
-    <div class="phead"><i>S</i>SF Surf</div><div class="paddr">🔒 sf-surf</div>
-    <div class="pgrid"><div class="ptile" style="background:linear-gradient(140deg,#075c30,#12c46a)"><b data-i="c1"></b><small data-i="c1s"></small></div>
-    <div class="ptile" style="background:linear-gradient(140deg,#8f1d22,#e0393e)"><b data-i="c4"></b><small data-i="c4s"></small></div></div>
-    <div class="plist"><div><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span data-i="c1"></span></div><div><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span data-i="c2"></span></div><div><i style="background:#14532d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" fill="currentColor" stroke="none"/></svg></i><span data-i="c3"></span></div></div>
-    <div class="ptabs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div>
-  </div></div>
-  <div class="laptop" data-par="6"><div class="lscreen"><div class="cam"></div><div class="mini">
-    <div class="mbar"><span class="mdot" style="background:#e0393e"></span><span class="mdot" style="background:#f4b740"></span><span class="mdot" style="background:#12c46a"></span>
-    <span class="mtab">SF Surf</span><span class="mtab dim" data-i="t2"></span><span class="mtab dim" data-i="t3"></span><span class="mtab dim">＋</span></div>
-    <div class="maddr"><b><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></b> sf-surf <span data-i="addr"></span></div>
-    <div class="mbody"><div>
-      <div class="mhero"><h4 data-i="h1a"></h4><p data-i="sub"></p><span data-i="n4"></span></div>
-      <div class="mcards"><div class="mcard"><i style="background:linear-gradient(135deg,#cdeeda,#12c46a)"></i><b data-i="f1e"></b><small data-i="c1s"></small></div>
-      <div class="mcard"><i style="background:linear-gradient(135deg,#ffd9da,#e0393e)"></i><b data-i="f2e"></b><small data-i="c4s"></small></div></div>
-    </div><div class="mside">
-      <div class="mvideo"><span class="play"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#e0393e"/></svg></span></div>
-      <div class="mrow"><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span><b data-i="c1"></b><small data-i="c1s"></small></span></div>
-      <div class="mrow"><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span><b data-i="c2"></b><small data-i="c2s"></small></span></div>
-      <div class="mrow"><i style="background:#14532d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" fill="currentColor" stroke="none"/></svg></i><span><b data-i="c3"></b><small data-i="c3s"></small></span></div>
-    </div></div>
-  </div></div><div class="lbase"></div></div>
-  <div class="phone right" data-par="-10"><div class="pscreen"><div class="notch"></div>
-    <div class="phead"><i>S</i>SF Surf</div><div class="paddr">🔒 sf-surf</div>
-    <div class="pgrid"><div class="ptile" style="background:linear-gradient(140deg,#0b1410,#14532d)"><b data-i="c3"></b><small data-i="c3s"></small></div>
-    <div class="ptile" style="background:linear-gradient(140deg,#075c30,#17d977)"><b>7</b><small data-i="num1"></small></div></div>
-    <div class="plist"><div><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg></i><span data-i="c4"></span></div><div><i style="background:#14532d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" fill="currentColor" stroke="none"/></svg></i><span data-i="c3"></span></div><div><i style="background:var(--red)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i><span data-i="c1"></span></div></div>
-    <div class="ptabs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div>
-  </div></div>
- </div>
+<section class="scene" id="safety">
+<div class="txt rv-l"><div class="kick" data-i="k1">Sécurité</div><h2 data-i="t1">Protégé dès l'ouverture.</h2>
+<p data-i="p1">Blocage des publicités et des traqueurs, avertissement sur les sites trompeurs, permissions refusées par défaut, mode privé isolé.</p>
+<p class="honest" data-i="ho1">Honnêtement : aucun blocage n'est à 100 %. SF Surf le dit, au lieu de le cacher.</p></div>
+<div class="visual rv-r"><svg viewBox="0 0 300 300" fill="none" aria-hidden="true">
+<circle class="pulse-ring" cx="150" cy="150" r="118" stroke="#009444" stroke-width="2"/>
+<path class="shield-path" d="M150 38l84 30v66c0 56-36 100-84 128C102 234 66 190 66 134V68z" stroke="#101613" stroke-width="7" stroke-linejoin="round"/>
+<path class="check-path" d="M108 150l30 30 56-62" stroke="#009444" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 </section>
-<div class="marquee" aria-hidden="true"><div class="mtrack" id="mtrack"></div></div>
-
-<div class="build" id="build">
-  <div class="sticky">
-    <h2 data-i="bh"></h2>
-    <p class="cap" id="cap"></p>
-    <div class="browser" id="browser">
-      <div class="bbar">
-        <span class="dot" style="background:#e0393e"></span><span class="dot" style="background:#f4b740"></span><span class="dot" style="background:#12c46a"></span>
-        <div class="tabs"><span class="tab act">SF Surf</span><span class="tab" data-i="t2"></span><span class="tab" data-i="t3"></span><span class="tab">＋</span></div>
-      </div>
-      <div class="addr"><b><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></b><span>sf-surf</span><span data-i="addr"></span></div>
-      <div class="bbody">
-        <div class="skel"><div></div><div></div><div></div><div></div></div>
-        <div class="chips">
-          <div class="chip"><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span><span data-i="c1"></span><small data-i="c1s"></small></span></div>
-          <div class="chip"><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span><span data-i="c2"></span><small data-i="c2s"></small></span></div>
-          <div class="chip"><i style="background:#14532d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z" fill="currentColor" stroke="none"/></svg></i><span><span data-i="c3"></span><small data-i="c3s"></small></span></div>
-          <div class="chip"><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg></i><span><span data-i="c4"></span><small data-i="c4s"></small></span></div>
-        </div>
-      </div>
-    </div>
-  </div>
+<section class="scene flip" id="family">
+<div class="txt rv-r"><div class="kick" data-i="k2">Safe Shield</div><h2 data-i="t2">Les enfants, en sécurité.</h2>
+<p data-i="p2">Un code PIN pour les parents, une liste de sites autorisés, le blocage des catégories sensibles, la recherche sécurisée et une limite de temps.</p>
+<p class="honest" data-i="ho2">Honnêtement : Safe Shield aide, il ne remplace pas la présence des parents.</p></div>
+<div class="visual rv-l"><div><div class="pin"><i></i><i></i><i></i><i></i></div>
+<div class="switch-row"><span data-i="sw1">Sites autorisés seulement</span><span class="sw on"></span></div>
+<div class="switch-row"><span data-i="sw2">Recherche sécurisée</span><span class="sw on"></span></div>
+<div class="switch-row"><span data-i="sw3">Limite : 60 minutes</span><span class="sw"></span></div></div></div>
+</section>
+<section class="scene" id="speed">
+<div class="txt rv-l"><div class="kick" data-i="k3">Vitesse + Assistant</div><h2 data-i="t3">Rapide, et il réfléchit avec vous.</h2>
+<p data-i="p3">Test de vitesse intégré, uniquement quand vous appuyez. Assistant au choix — Claude, Gemini, ChatGPT — avec votre propre clé, gardée sur votre appareil.</p>
+<p class="honest" data-i="ho3">Honnêtement : Fast.com s'ouvre en lien externe étiqueté ; SF Surf ne prétend pas l'intégrer.</p></div>
+<div class="visual rv-r"><div>
+<svg viewBox="0 0 300 190" fill="none" aria-hidden="true">
+<path d="M35 160a125 125 0 0 1 230 0" stroke="#e3e8e4" stroke-width="16" stroke-linecap="round"/>
+<path d="M35 160a125 125 0 0 1 200-96" stroke="#009444" stroke-width="16" stroke-linecap="round"/>
+<g class="needle"><line x1="150" y1="150" x2="150" y2="58" stroke="#d21034" stroke-width="6" stroke-linecap="round"/></g>
+<circle cx="150" cy="150" r="13" fill="#101613"/></svg>
+<div class="speed-num"><span data-count="86">86</span> <small data-i="mbps">Mb/s — exemple d'affichage</small></div></div></div>
+</section>
+<section class="platforms" id="platforms">
+<h2 class="rv" data-i="pt">Partout, honnêtement.</h2><p class="lead rv" data-i="pl">Chaque plateforme dit exactement où elle en est.</p>
+<article class="card rv"><div><span class="tag" data-i="wtag">Disponible · Signé par Microsoft</span>
+<h3><svg viewBox="0 0 24 24" fill="#009444"><path d="M3 5.5 10.5 4.4v7.1H3zM12 4.2 21 3v8.5h-9zM3 13h7.5v7.1L3 19zM12 13h9v8.5l-9-1.2z"/></svg>Windows</h3>
+<p data-i="wp">La version complète : onglets en haut, Safe Shield, assistant, traduction, 7 langues. Installée depuis le Store, elle est signée par Microsoft ; la version GitHub reste non signée.</p></div>
+<a class="btn" href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><span data-i="wbtn">Microsoft Store</span><span class="arr">→</span></a></article>
+<article class="card rv"><div><span class="tag" data-i="atag">Prototype · Test direct</span>
+<h3><svg viewBox="0 0 24 24" fill="#009444"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5 18.5a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z"/></svg>Android</h3>
+<p data-i="ap">Prototype 0.1.0 en APK direct : onglets, blocage de base, 7 langues. Pas encore sur un store — le test sur téléphone réel décide de la suite.</p></div>
+<a class="btn" href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk"><span data-i="abtn">Télécharger l'APK</span><span class="arr">→</span></a></article>
+<article class="card rv"><div><span class="tag red" data-i="itag">Code source · Pas encore sur l'App Store</span>
+<h3><svg viewBox="0 0 24 24" fill="#101613"><path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.94 3.6 2.88 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.02 2.55-1.41 3.5-2.8 1.1-1.61 1.55-3.17 1.58-3.25-.04-.02-3.03-1.16-3.07-4.6zM14.16 4.06c.8-.97 1.34-2.31 1.19-3.65-1.15.05-2.55.77-3.38 1.74-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.64z"/></svg>iOS</h3>
+<p data-i="ip">Le code source SwiftUI existe avec toutes les fonctions possibles sur iOS. Il attend un Mac/Xcode pour être compilé et testé sur iPhone réel.</p></div>
+<a class="btn ghost" href="https://github.com/epayalgeri-code/sf-surf/tree/main/ios"><span data-i="ibtn">Voir le code</span><span class="arr">→</span></a></article>
+<article class="card rv"><div><span class="tag" data-i="pwtag">Essayable maintenant</span>
+<h3><svg viewBox="0 0 24 24" fill="none" stroke="#d21034" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>PWA</h3>
+<p data-i="pwp">La version web installable depuis Safari : Partager → Ajouter à l'écran d'accueil. Ce n'est pas l'application iOS complète, et elle le dit.</p></div>
+<a class="btn" href="https://epayalgeri-code.github.io/sf-surf/pwa/"><span data-i="pwbtn">Essayer la PWA</span><span class="arr">→</span></a></article>
+</section>
+<section class="dark" id="transparency"><div class="dark-in">
+<div class="kick rv" data-i="dk">Transparence</div><h2 class="rv" data-i="dt">Non lucratif. Pour de vrai.</h2>
+<p class="rv" data-i="dp">SF Surf est développé par Fouad, développeur algérien, sans publicité, sans tracking, sans vente de données. La sécurité et les fonctions essentielles resteront toujours gratuites. Le moteur SF Quantum Engine est en recherche — il ne fait pas encore tourner SF Surf.</p>
+<div class="facts rv">
+<div class="fact"><b data-i="f1t">Vos données restent chez vous</b><span data-i="f1">Pas de compte, pas de serveur SF Surf, historique et favoris en local.</span></div>
+<div class="fact"><b data-i="f2t">Code ouvert à lire</b><span data-i="f2">Le code est sur GitHub, sous licence non lucrative qui empêche l'exploitation.</span></div>
+<div class="fact"><b data-i="f3t">Un café, si vous voulez</b><span data-i="f3">Don unique et optionnel, sans abonnement. Il ne débloque rien : tout est déjà gratuit.</span></div>
 </div>
-
-<section>
-  <p class="eyebrow reveal" data-i="e1"></p>
-  <h2 class="reveal" data-i="nh"></h2>
-  <div class="nums">
-    <div class="num reveal"><div class="nic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></svg></div><b data-count="7">0</b><span data-i="num1"></span></div>
-    <div class="num reveal"><div class="nic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="2"/><path d="M2 19h15M17.5 8H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-2.5z"/></svg></div><b data-count="4">0</b><span data-i="num2"></span></div>
-    <div class="num reveal"><div class="nic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></div><b>0</b><span data-i="num3"></span></div>
-    <div class="num reveal"><div class="nic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></div><b>0</b><span data-i="num4"></span></div>
-  </div>
-</section>
-
-<section id="features">
-  <div class="feat">
-    <div class="reveal"><p class="eyebrow" data-i="f1e"></p><h2 data-i="f1h"></h2><p data-i="f1p"></p><p class="note" data-i="f1n"></p></div>
-    <div class="visual v1 reveal"><svg viewBox="0 0 640 525" role="img" aria-label="Shield illustration">
-<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17d977"/><stop offset="1" stop-color="#075c30"/></linearGradient>
-<radialGradient id="r1"><stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
-<circle cx="320" cy="255" r="215" fill="url(#r1)"/><circle cx="320" cy="255" r="185" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="2" stroke-dasharray="4 10"/>
-<circle cx="320" cy="255" r="140" fill="none" stroke="#ffffff" stroke-opacity=".16" stroke-width="26"/>
-<path d="M320 105 L445 155 V275 C445 365 390 425 320 452 C250 425 195 365 195 275 V155 Z" fill="url(#g1)" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/>
-<path d="M320 132 L418 171 V273 C418 344 376 392 320 416 C264 392 222 344 222 273 V171 Z" fill="#ffffff" fill-opacity=".13"/>
-<path d="M268 272 l38 38 l72 -82" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-<g font-family="inherit" font-weight="800"><rect x="66" y="96" width="150" height="52" rx="16" fill="#ffffff" fill-opacity=".94"/><circle cx="96" cy="122" r="13" fill="#e0393e"/><path d="M90 116 l12 12 M102 116 l-12 12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text x="118" y="130" font-size="19" fill="#0b0f0d">Ads ✕</text>
-<rect x="428" y="356" width="158" height="52" rx="16" fill="#ffffff" fill-opacity=".94"/><rect x="448" y="370" width="24" height="20" rx="5" fill="#0a8a4a"/><path d="M453 370 v-6 a7 7 0 0 1 14 0 v6" fill="none" stroke="#0a8a4a" stroke-width="4"/><text x="482" y="390" font-size="19" fill="#0b0f0d">Private</text></g>
-<circle cx="128" cy="392" r="7" fill="#17d977"/><circle cx="516" cy="112" r="9" fill="#e0393e"/><circle cx="478" cy="160" r="5" fill="#fff" fill-opacity=".8"/></svg></div>
-  </div>
-</section>
-<section>
-  <div class="feat">
-    <div class="visual v2 reveal"><svg viewBox="0 0 640 525" role="img" aria-label="Safe Shield family illustration">
-<defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b6f"/><stop offset="1" stop-color="#8f1d22"/></linearGradient></defs>
-<circle cx="320" cy="258" r="205" fill="#ffffff" fill-opacity=".08"/><circle cx="320" cy="258" r="158" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="2" stroke-dasharray="4 10"/>
-<rect x="238" y="62" width="164" height="356" rx="34" fill="#12090a"/><rect x="249" y="76" width="142" height="328" rx="25" fill="#fff"/>
-<rect x="292" y="76" width="56" height="16" rx="0 0 10 10" fill="#12090a"/>
-<path d="M320 118 L356 132 V168 C356 196 341 214 320 224 C299 214 284 196 284 168 V132 Z" fill="url(#g2)"/><path d="M303 171 l12 12 l24 -27" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<g fill="#e0393e"><circle cx="288" cy="258" r="8"/><circle cx="310" cy="258" r="8"/><circle cx="332" cy="258" r="8"/></g><circle cx="354" cy="258" r="8" fill="#e8e2e2"/>
-<g><rect x="266" y="288" width="108" height="34" rx="12" fill="#f7fbf8" stroke="#e6ede8"/><circle cx="284" cy="305" r="8" fill="#0a8a4a"/><rect x="300" y="299" width="52" height="11" rx="5" fill="#cfdcd2"/>
-<rect x="266" y="334" width="108" height="34" rx="12" fill="#f7fbf8" stroke="#e6ede8"/><circle cx="284" cy="351" r="8" fill="#e0393e"/><rect x="300" y="345" width="40" height="11" rx="5" fill="#cfdcd2"/></g>
-<g><circle cx="150" cy="176" r="34" fill="#ffffff" fill-opacity=".94"/><circle cx="150" cy="164" r="13" fill="#0a8a4a"/><path d="M128 196 c5-14 13-20 22-20 s17 6 22 20" fill="#0a8a4a"/>
-<circle cx="492" cy="150" r="27" fill="#ffffff" fill-opacity=".94"/><circle cx="492" cy="140" r="10" fill="#e0393e"/><path d="M475 166 c4-11 10-16 17-16 s13 5 17 16" fill="#e0393e"/>
-<rect x="438" y="300" width="132" height="76" rx="20" fill="#ffffff" fill-opacity=".94"/><circle cx="476" cy="338" r="22" fill="none" stroke="#0a8a4a" stroke-width="7" stroke-dasharray="104 40" stroke-linecap="round" transform="rotate(-90 476 338)"/><text x="508" y="347" font-size="21" font-weight="850" fill="#0b0f0d">60m</text></g>
-<circle cx="118" cy="352" r="8" fill="#17d977"/><circle cx="530" cy="420" r="6" fill="#fff" fill-opacity=".8"/></svg></div>
-    <div class="reveal"><p class="eyebrow" data-i="f2e"></p><h2 data-i="f2h"></h2><p data-i="f2p"></p><p class="note" data-i="f2n"></p></div>
-  </div>
-</section>
-<section>
-  <div class="feat">
-    <div class="reveal"><p class="eyebrow" data-i="f3e"></p><h2 data-i="f3h"></h2><p data-i="f3p"></p><p class="note" data-i="f3n"></p></div>
-    <div class="visual v3 reveal"><svg viewBox="0 0 640 525" role="img" aria-label="Speed and assistant illustration">
-<defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a8a4a"/><stop offset=".62" stop-color="#17d977"/><stop offset="1" stop-color="#e0393e"/></linearGradient></defs>
-<circle cx="300" cy="262" r="208" fill="#ffffff" fill-opacity=".07"/>
-<path d="M112 392 A205 205 0 0 1 488 392" fill="none" stroke="#ffffff" stroke-opacity=".16" stroke-width="34" stroke-linecap="round"/>
-<path d="M112 392 A205 205 0 0 1 488 392" fill="none" stroke="url(#g3)" stroke-width="34" stroke-linecap="round" stroke-dasharray="560 700"/>
-<g stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"><path d="M132 360 l22 8"/><path d="M178 238 l19 15"/><path d="M300 168 v24"/><path d="M422 238 l-19 15"/><path d="M468 360 l-22 8"/></g>
-<path d="M300 392 L408 238" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="300" cy="392" r="24" fill="#fff"/><circle cx="300" cy="392" r="11" fill="#0a8a4a"/>
-<path d="M322 92 L262 196 h44 l-24 92 L368 168 h-46 z" fill="#ffd94d" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linejoin="round"/>
-<g><rect x="392" y="330" width="196" height="112" rx="24" fill="#ffffff" fill-opacity=".96"/><path d="M430 442 l-8 34 l48 -34" fill="#ffffff" fill-opacity=".96"/>
-<circle cx="430" cy="368" r="15" fill="#0a8a4a"/><path d="M423 368 h14 M430 361 v14" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-<rect x="456" y="356" width="104" height="13" rx="6" fill="#cfdcd2"/><rect x="420" y="388" width="140" height="13" rx="6" fill="#e3ede5"/><rect x="420" y="410" width="92" height="13" rx="6" fill="#e3ede5"/></g>
-<circle cx="112" cy="128" r="8" fill="#17d977"/><circle cx="520" cy="104" r="6" fill="#e0393e"/></svg></div>
-  </div>
-</section>
-
-<section id="platforms" class="plat">
-  <p class="eyebrow reveal" data-i="e2"></p>
-  <h2 class="reveal" data-i="ph"></h2>
-  <div class="pcard pw"><div class="pdev dev-laptop"><div class="laptop" style="position:relative;left:auto;bottom:0;width:100%;transform:none"><div class="lscreen"><div class="cam"></div><div class="mini"><div class="mbar"><span class="mdot" style="background:#e0393e"></span><span class="mdot" style="background:#f4b740"></span><span class="mdot" style="background:#12c46a"></span><span class="mtab">SF Surf</span><span class="mtab dim">＋</span></div>
-    <div class="maddr"><b><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></b> sf-surf</div><div class="mbody" style="grid-template-columns:1fr"><div class="mhero" style="min-height:118px"><h4>SF Surf</h4><p data-i="e0"></p><span data-i="n4"></span></div></div></div></div><div class="lbase"></div></div></div><h3>Windows</h3><p data-i="pw"></p><a href="https://apps.microsoft.com/detail/9PDLX70G5S5Z" data-i="pwB"></a></div>
-  <div class="pcard pa"><div class="pdev dev-phone"><div class="phone" style="position:relative;bottom:0;width:100%"><div class="pscreen"><div class="punch"></div>
-    <div class="phead"><i>S</i>SF Surf</div><div class="paddr">🔒 sf-surf</div>
-    <div class="pgrid"><div class="ptile" style="background:linear-gradient(140deg,#075c30,#12c46a)"><b data-i="c1"></b><small data-i="c1s"></small></div>
-    <div class="ptile" style="background:linear-gradient(140deg,#8f1d22,#e0393e)"><b data-i="c4"></b><small data-i="c4s"></small></div></div>
-    <div class="plist"><div><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span data-i="c1"></span></div><div><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span data-i="c2"></span></div></div>
-    <div class="ptabs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg></div>
-    </div></div></div><h3>Android</h3><p data-i="pa"></p><a href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk" data-i="paB"></a></div>
-  <div class="pcard pi"><div class="pdev dev-phone"><div class="phone" style="position:relative;bottom:0;width:100%"><div class="pscreen"><div class="notch"></div>
-    <div class="phead"><i>S</i>SF Surf</div><div class="paddr">🔒 sf-surf</div>
-    <div class="pgrid"><div class="ptile" style="background:linear-gradient(140deg,#075c30,#12c46a)"><b data-i="c1"></b><small data-i="c1s"></small></div>
-    <div class="ptile" style="background:linear-gradient(140deg,#8f1d22,#e0393e)"><b data-i="c4"></b><small data-i="c4s"></small></div></div>
-    <div class="plist"><div><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span data-i="c1"></span></div><div><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span data-i="c2"></span></div></div>
-    <div class="ptabs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg></div>
-    </div></div></div><h3>iOS</h3><p data-i="pi"></p><a href="https://github.com/epayalgeri-code/sf-surf/tree/main/ios" data-i="piB"></a></div>
-  <div class="pcard pp"><div class="pdev dev-phone"><div class="phone" style="position:relative;bottom:0;width:100%"><div class="pscreen"><div class="notch"></div>
-    <div class="phead"><i>S</i>SF Surf</div><div class="paddr">🔒 sf-surf</div>
-    <div class="pgrid"><div class="ptile" style="background:linear-gradient(140deg,#075c30,#12c46a)"><b data-i="c1"></b><small data-i="c1s"></small></div>
-    <div class="ptile" style="background:linear-gradient(140deg,#8f1d22,#e0393e)"><b data-i="c4"></b><small data-i="c4s"></small></div></div>
-    <div class="plist"><div><i style="background:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4.5"/></svg></i><span data-i="c1"></span></div><div><i style="background:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></i><span data-i="c2"></span></div></div>
-    <div class="ptabs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/></svg></div>
-    </div></div></div><h3>PWA</h3><p data-i="pp"></p><a href="https://epayalgeri-code.github.io/sf-surf/pwa/" data-i="ppB"></a></div>
-</section>
-
-<section class="dark" id="transparency"><div class="inner">
-  <p class="eyebrow reveal" data-i="e3"></p>
-  <h2 class="reveal" data-i="th"></h2>
-  <p class="sub reveal" data-i="tp"></p>
-  <div class="nums">
-    <div class="num reveal" style="background:#0d1511;border-color:#1d2b22;color:#eef6f0"><b><svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15 3.5 9.3A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8.5 3.3C20.5 15 12 20.5 12 20.5z" fill="#e0393e"/></svg></b><span data-i="tn1"></span></div>
-    <div class="num reveal" style="background:#0d1511;border-color:#1d2b22;color:#eef6f0"><b><svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true" style="border-radius:7px;box-shadow:0 8px 20px rgba(0,0,0,.35)"><rect width="32" height="44" fill="#006233"/><rect x="32" width="32" height="44" fill="#ffffff"/><circle cx="32" cy="22" r="10" fill="none" stroke="#d21034" stroke-width="3.4"/><path d="M35.5 15.5l1.7 4.4 4.7.2-3.7 2.9 1.2 4.5-3.9-2.6-3.9 2.6 1.2-4.5-3.7-2.9 4.7-.2z" fill="#d21034"/></svg></b><span data-i="tn2"></span></div>
-    <div class="num reveal" style="background:#0d1511;border-color:#1d2b22;color:#eef6f0"><b>{ }</b><span><a href="https://github.com/epayalgeri-code/sf-surf" data-i="tn3"></a></span></div>
-    <div class="num reveal" style="background:#0d1511;border-color:#1d2b22;color:#eef6f0"><b><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></b><span><a href="https://github.com/epayalgeri-code/sf-surf/blob/main/PRIVACY.md" data-i="tn4"></a></span></div>
-  </div>
-  <p class="sub reveal" data-i="tq" style="font-size:15px"></p>
-</div></section>
-
-<section class="coffee">
-  <h2 class="reveal" data-i="ch"></h2>
-  <p class="sub reveal" data-i="cp"></p>
-  <a class="reveal" href="https://buy.stripe.com/7sY14pfrBbzf70A2ALgnK00" data-i="cB"></a>
-</section>
-
-<footer>
-  <a class="logo" href="#"><i>S</i>SF&nbsp;<b>Surf</b></a>
-  <span data-i="foot"></span><span class="sp"></span>
-  <a href="https://github.com/epayalgeri-code/sf-surf">GitHub</a>
-  <a href="https://epayalgeri-code.github.io/sf-surf/pwa/">PWA</a>
-</footer>
-
+<div class="links rv">
+<a class="btn" href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><span data-i="dbtn">Télécharger SF Surf</span><span class="arr">→</span></a>
+<a class="btn line" href="https://github.com/epayalgeri-code/sf-surf">GitHub</a>
+<a class="btn line" href="https://github.com/epayalgeri-code/sf-surf/blob/main/PRIVACY.md" data-i="priv">Confidentialité</a>
+<a class="btn line" href="https://buy.stripe.com/7sY14pfrBbzf70A2ALgnK00" data-i="coffee">Offrir un café</a>
+</div></div></section>
+<footer><div class="flogo"><span style="color:var(--green)">SF</span> <span style="color:var(--red)">Surf</span></div>
+<div data-i="foot">Développé par Fouad, développeur algérien · Non lucratif · La sécurité et les fonctions essentielles sont toujours gratuites.</div></footer>
 <script>
-const T={
-fr:{n1:"Fonctionnalités",n2:"Plateformes",n3:"Transparence",n4:"Télécharger",e0:"Navigateur libre · Non lucratif",h1a:"Léger. Rapide.",h1b:"Sûr. Pour tous.",sub:"SF Surf est un navigateur gratuit, sans publicité ni suivi, conçu pour rester léger sur votre machine et protéger votre vie privée.",b1:"Obtenir sur Microsoft Store",b2:"Essayer la PWA",bh:"Construit pièce par pièce.",caps:["Des onglets en haut, simples et rapides.","Une adresse claire, un cadenas visible.","La protection se met en place.","Prêt. Sans bruit, sans suivi."],t2:"Actualités",t3:"Vidéo",addr:"— navigation protégée",c1:"Protection",c1s:"Alertes anti-phishing locales",c2:"Anti-publicité",c2s:"Bloque pubs et traceurs*",c3:"Test de vitesse",c3s:"Uniquement quand vous appuyez",c4:"Safe Shield",c4s:"Protection enfants par PIN*",e1:"En chiffres honnêtes",nh:"Rien à cacher.",num1:"langues, dont l'arabe RTL",num2:"plateformes : Windows, Android, iOS, PWA",num3:"publicité dans le navigateur",num4:"compte, suivi ou vente de données",f1e:"Sécurité",f1h:"Un bouclier, pas un espion.",f1p:"Alertes locales contre le phishing, permissions caméra/micro refusées par défaut, mode privé réel et blocage des pubs et traceurs.",f1n:"* Le blocage n'est jamais à 100 % — nous le disons clairement.",f2e:"Famille",f2h:"Safe Shield protège les enfants.",f2p:"Code PIN parental, liste de sites autorisés, catégories bloquées, recherche sécurisée forcée et limite de temps — tout reste sur l'appareil.",f2n:"* Aucune protection n'est absolue ; Safe Shield aide, sans surveillance.",f3e:"Vitesse & IA",f3h:"Rapide. Et un assistant à vous.",f3p:"Test de vitesse uniquement sur demande, et assistant IA avec votre propre clé (Claude, Gemini, ChatGPT…) stockée localement. Aucun fournisseur imposé.",f3n:"Fast.com est un lien externe clairement indiqué, pas une intégration cachée.",e2:"Plateformes",ph:"Partout où vous naviguez.",pw:"Disponible sur le Microsoft Store, signé par Microsoft. La version GitHub reste non signée — nous le disons honnêtement.",pwB:"Ouvrir le Microsoft Store",pa:"Prototype Android en APK direct depuis GitHub, en attendant les boutiques alternatives gratuites.",paB:"Télécharger l'APK 0.1.0",pi:"Code source iOS publié. Pas encore sur l'App Store : il faut un Mac et Xcode pour le compiler et le tester.",piB:"Voir le code iOS",pp:"Essayez tout de suite depuis Safari : Partager → Ajouter à l'écran d'accueil. Ce n'est pas l'application iOS complète.",ppB:"Essayer la PWA maintenant",e3:"Transparence",th:"Non lucratif. Point.",tp:"La sécurité et les fonctions essentielles sont gratuites, toujours. Aucune publicité, aucun suivi, aucune vente de données.",tn1:"Non lucratif, dons volontaires uniquement",tn2:"Développé par Fouad, développeur algérien",tn3:"Code ouvert sur GitHub, licence non lucrative",tn4:"Politique de confidentialité",tq:"Note honnête : SF Quantum Engine est un projet de recherche séparé ; SF Surf utilise aujourd'hui WebView2 (Windows), WebView (Android) et WebKit (iOS/PWA).",ch:"Un café pour SF Surf ?",cp:"Un don unique et volontaire, du montant que vous voulez. Sans abonnement, sans rien débloquer : tout reste gratuit.",cB:"☕ Offrir un café",foot:"SF Surf — développé par Fouad, développeur algérien · Non lucratif"},
-ar:{n1:"الميزات",n2:"المنصات",n3:"الشفافية",n4:"حمّل",e0:"متصفح حر · غير ربحي",h1a:"خفيف. سريع.",h1b:"آمن. للجميع.",sub:"SF Surf متصفح مجاني، بلا إعلانات وبلا تتبع، مصمم باش يبقى خفيف على جهازك ويحمي خصوصيتك.",b1:"احصل عليه من Microsoft Store",b2:"جرّب PWA",bh:"يتبنى قطعة قطعة.",caps:["تبويبات من الفوق، بسيطة وسريعة.","عنوان واضح وقفل باين.","الحماية تتركب.","جاهز. بلا ضجيج، بلا تتبع."],t2:"الأخبار",t3:"فيديو",addr:"— تصفح محمي",c1:"الحماية",c1s:"تنبيهات محلية ضد التصيد",c2:"حظر الإعلانات",c2s:"يحظر الإعلانات والمتعقبات*",c3:"تجربة السرعة",c3s:"غير كي تضغط انت",c4:"Safe Shield",c4s:"حماية الأطفال بـPIN*",e1:"بأرقام صادقة",nh:"ما كان والو يتخبى.",num1:"لغات، منها العربية RTL",num2:"منصات: Windows وAndroid وiOS وPWA",num3:"إعلانات داخل المتصفح",num4:"حساب أو تتبع أو بيع بيانات",f1e:"الأمان",f1h:"درع، ماشي جاسوس.",f1p:"تنبيهات محلية ضد التصيد، أذونات الكاميرا والميكروفون مرفوضة افتراضياً، وضع خاص حقيقي وحظر الإعلانات والمتعقبات.",f1n:"* الحظر عمرو ما يكون 100٪ — ونقولوها بصراحة.",f2e:"العائلة",f2h:"Safe Shield يحمي الأطفال.",f2p:"PIN تاع الوالدين، قائمة مواقع مسموحة، فئات محظورة، بحث آمن مفروض وحدّ للوقت — وكلش يبقى في الجهاز.",f2n:"* ما كانش حماية مطلقة؛ Safe Shield يعاون، بلا مراقبة.",f3e:"السرعة والذكاء",f3h:"سريع. ومساعد تاعك انت.",f3p:"تجربة سرعة غير عند الطلب، ومساعد ذكاء اصطناعي بمفتاحك الخاص (Claude، Gemini، ChatGPT…) محفوظ محلياً. ما كان حتى مزود مفروض.",f3n:"Fast.com رابط خارجي مبيّن بوضوح، ماشي دمج مخبي.",e2:"المنصات",ph:"وين ما تتصفح، تلقاه.",pw:"متوفر في Microsoft Store وموقّع من Microsoft. نسخة GitHub تبقى غير موقعة — ونقولوها بصراحة.",pwB:"افتح Microsoft Store",pa:"نموذج Android كـAPK مباشر من GitHub، في انتظار المتاجر البديلة المجانية.",paB:"حمّل APK 0.1.0",pi:"كود iOS منشور. مازال ماشي في App Store: لازم Mac وXcode باش يتبنى ويتجرب.",piB:"شوف كود iOS",pp:"جرّب دروك من Safari: مشاركة ← إضافة إلى الشاشة الرئيسية. ماشي تطبيق iOS الكامل.",ppB:"جرّب PWA دروك",e3:"الشفافية",th:"غير ربحي. نقطة.",tp:"الأمان والوظائف الأساسية مجانية دائماً. بلا إعلانات، بلا تتبع، بلا بيع بيانات.",tn1:"غير ربحي، تبرعات اختيارية فقط",tn2:"طوّره فؤاد، مطوّر جزائري",tn3:"الكود مفتوح في GitHub برخصة غير ربحية",tn4:"سياسة الخصوصية",tq:"ملاحظة صادقة: SF Quantum Engine مشروع بحث منفصل؛ SF Surf يستعمل دروك WebView2 في Windows وWebView في Android وWebKit في iOS/PWA.",ch:"قهوة لـSF Surf؟",cp:"تبرع واحد واختياري، بالمبلغ اللي تحب. بلا اشتراك وبلا فتح ميزات: كلش يبقى مجاني.",cB:"☕ اعرض قهوة",foot:"SF Surf — طوّره فؤاد، مطوّر جزائري · غير ربحي"},
-en:{n1:"Features",n2:"Platforms",n3:"Transparency",n4:"Download",e0:"Free browser · Non-profit",h1a:"Light. Fast.",h1b:"Safe. For everyone.",sub:"SF Surf is a free browser with no ads and no tracking, built to stay light on your machine and protect your privacy.",b1:"Get it on Microsoft Store",b2:"Try the PWA",bh:"Built piece by piece.",caps:["Tabs on top, simple and fast.","A clear address, a visible lock.","Protection clicks into place.","Ready. No noise, no tracking."],t2:"News",t3:"Video",addr:"— protected browsing",c1:"Protection",c1s:"Local anti-phishing warnings",c2:"Ad blocking",c2s:"Blocks ads and trackers*",c3:"Speed test",c3s:"Only when you press it",c4:"Safe Shield",c4s:"Child protection with PIN*",e1:"Honest numbers",nh:"Nothing to hide.",num1:"languages, including Arabic RTL",num2:"platforms: Windows, Android, iOS, PWA",num3:"ads inside the browser",num4:"accounts, tracking or data sales",f1e:"Security",f1h:"A shield, not a spy.",f1p:"Local anti-phishing warnings, camera/microphone denied by default, a real private mode, and ad and tracker blocking.",f1n:"* Blocking is never 100% — we say so plainly.",f2e:"Family",f2h:"Safe Shield protects children.",f2p:"Parent PIN, allowlist, blocked categories, forced safe search and a time limit — everything stays on the device.",f2n:"* No protection is absolute; Safe Shield helps, without surveillance.",f3e:"Speed & AI",f3h:"Fast. With your own assistant.",f3p:"Speed test only on demand, and an AI assistant with your own key (Claude, Gemini, ChatGPT…) stored locally. No imposed provider.",f3n:"Fast.com is a clearly labelled external link, not a hidden integration.",e2:"Platforms",ph:"Wherever you browse.",pw:"Available on the Microsoft Store, signed by Microsoft. The GitHub build stays unsigned — we say so honestly.",pwB:"Open Microsoft Store",pa:"Android prototype as a direct APK from GitHub, while free alternative stores are prepared.",paB:"Download APK 0.1.0",pi:"iOS source code published. Not on the App Store yet: a Mac with Xcode is needed to build and test it.",piB:"View the iOS code",pp:"Try it now from Safari: Share → Add to Home Screen. It is not the full iOS app.",ppB:"Try the PWA now",e3:"Transparency",th:"Non-profit. Period.",tp:"Security and core features are free, always. No ads, no tracking, no data sales.",tn1:"Non-profit, voluntary donations only",tn2:"Developed by Fouad, an Algerian developer",tn3:"Open code on GitHub, non-profit licence",tn4:"Privacy policy",tq:"Honest note: SF Quantum Engine is a separate research project; SF Surf today uses WebView2 (Windows), WebView (Android) and WebKit (iOS/PWA).",ch:"A coffee for SF Surf?",cp:"A one-time, voluntary donation of any amount. No subscription, nothing to unlock: everything stays free.",cB:"☕ Buy a coffee",foot:"SF Surf — developed by Fouad, an Algerian developer · Non-profit"}};
-let lang=localStorage.getItem("sf-lang")||(navigator.language||"fr").slice(0,2);
-if(!T[lang])lang="fr";
-function setLang(l){lang=l;localStorage.setItem("sf-lang",l);
-document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";
-document.querySelectorAll("[data-i]").forEach(e=>{const v=T[l][e.dataset.i];if(v)e.textContent=v});
-document.querySelectorAll(".langs button").forEach(b=>b.classList.toggle("on",b.dataset.l===l));}
-document.querySelectorAll(".langs button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
-setLang(lang);
-const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");
-e.target.querySelectorAll("[data-count]").forEach(n=>{const end=+n.dataset.count;if(rm){n.textContent=end;return}
-let s=null;const step=t=>{if(!s)s=t;const p=Math.min((t-s)/1100,1);n.textContent=Math.round(end*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)});}}),{threshold:.18});
-document.querySelectorAll(".reveal").forEach(e=>io.observe(e));
-/* scroll-driven build */
-const build=document.getElementById("build"),browser=document.getElementById("browser"),cap=document.getElementById("cap");
-const tabs=[...document.querySelectorAll(".tab")],chips=[...document.querySelectorAll(".chip")];
-function clamp(v){return Math.max(0,Math.min(1,v))}
-function scene(){if(rm){cap.textContent=T[lang].caps[3];return}
-const r=build.getBoundingClientRect(),total=build.offsetHeight-innerHeight;
-const p=clamp(-r.top/total);
-browser.style.transform=`perspective(1400px) rotateX(${(1-clamp(p*2.2))*16}deg) scale(${.86+.14*clamp(p*2.2)}) translateY(${(1-clamp(p*2.2))*70}px)`;
-tabs.forEach((t,i)=>{const q=clamp((p-.08-i*.07)*6);t.style.opacity=q;t.style.transform=`translateY(${(1-q)*14}px)`});
-chips.forEach((c,i)=>{const q=clamp((p-.38-i*.13)*6);c.style.opacity=q;c.style.transform=`translateY(${(1-q)*22}px) scale(${.96+.04*q})`});
-const ci=Math.min(3,Math.floor(p*4));if(cap.textContent!==T[lang].caps[ci])cap.textContent=T[lang].caps[ci];}
-addEventListener("scroll",()=>requestAnimationFrame(scene),{passive:true});
-addEventListener("resize",scene);scene();
-
-/* marquee words (from i18n, rebuilt on language change) */
-const mtrack=document.getElementById("mtrack");
-function marquee(){if(!mtrack)return;const w=[T[lang].c1,T[lang].c2,T[lang].c4,T[lang].c3,T[lang].f1e,T[lang].f2e,T[lang].e0,T[lang].num3];
-mtrack.innerHTML=(w.concat(w)).map(x=>`<span>${x}</span>`).join("");}
-const _setLang=setLang;setLang=function(l){_setLang(l);marquee();scene();};marquee();
-/* gentle parallax + stage tilt */
-const pars=[...document.querySelectorAll("[data-par]")],stage=document.getElementById("stage");
-function parallax(){if(rm)return;const vh=innerHeight;
-pars.forEach(el=>{const r=el.parentElement.getBoundingClientRect();const p=(r.top+r.height/2-vh/2)/vh;
-el.style.translate=`0 ${(-p*+el.dataset.par).toFixed(1)}px`;});}
-addEventListener("scroll",()=>requestAnimationFrame(parallax),{passive:true});parallax();
-if(stage&&!rm&&matchMedia("(pointer:fine)").matches){stage.addEventListener("pointermove",e=>{const r=stage.getBoundingClientRect();
-const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-stage.style.transform=`rotateY(${x*5}deg) rotateX(${-y*4}deg)`;});
-stage.addEventListener("pointerleave",()=>stage.style.transform="");}
+const I={
+fr:{n1:"Sécurité",n2:"Famille",n3:"Vitesse",n4:"Plateformes",n5:"Transparence",dl:"Télécharger",eye:"Non lucratif · Algérie",h1a:"Léger.",h1b:"Rapide.",h1c:"Sûr.",sub:"Un navigateur au service des gens : pas de publicités, pas de tracking, pas de vente de données. Développé par Fouad, développeur algérien.",cta1:"Obtenir sur Microsoft Store",cta2:"Toutes les plateformes",cap:"Capture réelle de SF Surf sur Windows — pas une illustration.",s1:"langues, dont l'arabe RTL",s2:"plateformes",s3:"publicité",s4:"tracking, compte, vente de données",k1:"Sécurité",t1:"Protégé dès l'ouverture.",p1:"Blocage des publicités et des traqueurs, avertissement sur les sites trompeurs, permissions refusées par défaut, mode privé isolé.",ho1:"Honnêtement : aucun blocage n'est à 100 %. SF Surf le dit, au lieu de le cacher.",k2:"Safe Shield",t2:"Les enfants, en sécurité.",p2:"Un code PIN pour les parents, une liste de sites autorisés, le blocage des catégories sensibles, la recherche sécurisée et une limite de temps.",ho2:"Honnêtement : Safe Shield aide, il ne remplace pas la présence des parents.",sw1:"Sites autorisés seulement",sw2:"Recherche sécurisée",sw3:"Limite : 60 minutes",k3:"Vitesse + Assistant",t3:"Rapide, et il réfléchit avec vous.",p3:"Test de vitesse intégré, uniquement quand vous appuyez. Assistant au choix — Claude, Gemini, ChatGPT — avec votre propre clé, gardée sur votre appareil.",ho3:"Honnêtement : Fast.com s'ouvre en lien externe étiqueté ; SF Surf ne prétend pas l'intégrer.",mbps:"Mb/s — exemple d'affichage",pt:"Partout, honnêtement.",pl:"Chaque plateforme dit exactement où elle en est.",wtag:"Disponible · Signé par Microsoft",wp:"La version complète : onglets en haut, Safe Shield, assistant, traduction, 7 langues. Installée depuis le Store, elle est signée par Microsoft ; la version GitHub reste non signée.",wbtn:"Microsoft Store",atag:"Prototype · Test direct",ap:"Prototype 0.1.0 en APK direct : onglets, blocage de base, 7 langues. Pas encore sur un store — le test sur téléphone réel décide de la suite.",abtn:"Télécharger l'APK",itag:"Code source · Pas encore sur l'App Store",ip:"Le code source SwiftUI existe avec toutes les fonctions possibles sur iOS. Il attend un Mac/Xcode pour être compilé et testé sur iPhone réel.",ibtn:"Voir le code",pwtag:"Essayable maintenant",pwp:"La version web installable depuis Safari : Partager → Ajouter à l'écran d'accueil. Ce n'est pas l'application iOS complète, et elle le dit.",pwbtn:"Essayer la PWA",dk:"Transparence",dt:"Non lucratif. Pour de vrai.",dp:"SF Surf est développé par Fouad, développeur algérien, sans publicité, sans tracking, sans vente de données. La sécurité et les fonctions essentielles resteront toujours gratuites. Le moteur SF Quantum Engine est en recherche — il ne fait pas encore tourner SF Surf.",f1t:"Vos données restent chez vous",f1:"Pas de compte, pas de serveur SF Surf, historique et favoris en local.",f2t:"Code ouvert à lire",f2:"Le code est sur GitHub, sous licence non lucrative qui empêche l'exploitation.",f3t:"Un café, si vous voulez",f3:"Don unique et optionnel, sans abonnement. Il ne débloque rien : tout est déjà gratuit.",dbtn:"Télécharger SF Surf",priv:"Confidentialité",coffee:"Offrir un café",foot:"Développé par Fouad, développeur algérien · Non lucratif · La sécurité et les fonctions essentielles sont toujours gratuites."},
+ar:{n1:"الأمان",n2:"العائلة",n3:"السرعة",n4:"المنصات",n5:"الشفافية",dl:"حمّل",eye:"غير ربحي · الجزائر",h1a:"خفيف.",h1b:"سريع.",h1c:"آمن.",sub:"متصفح في خدمة الناس: بلا إعلانات، بلا تتبع، بلا بيع بيانات. طوّره فؤاد، مطوّر جزائري.",cta1:"احصل عليه من Microsoft Store",cta2:"كل المنصات",cap:"لقطة حقيقية من SF Surf على Windows — ماشي رسم توضيحي.",s1:"لغات، منها العربية RTL",s2:"منصات",s3:"إعلانات",s4:"تتبع، حساب، بيع بيانات",k1:"الأمان",t1:"محمي من أول فتح.",p1:"حظر الإعلانات والمتعقبات، تحذير من المواقع الخادعة، أذونات مرفوضة افتراضياً، ووضع خاص معزول.",ho1:"بصراحة: حتى حظر ما يوصلش 100٪. SF Surf يقولها بدل ما يخبيها.",k2:"Safe Shield",t2:"الأطفال في أمان.",p2:"رمز PIN للوالدين، قائمة مواقع مسموحة، حظر الفئات الحساسة، بحث آمن، وحدّ للوقت.",ho2:"بصراحة: Safe Shield يعاون، بصح ما يعوّضش حضور الوالدين.",sw1:"المواقع المسموحة فقط",sw2:"بحث آمن",sw3:"الحد: 60 دقيقة",k3:"السرعة + المساعد",t3:"سريع، ويفكر معاك.",p3:"تجربة سرعة مدمجة، غير كي تضغط. مساعد من اختيارك — Claude، Gemini، ChatGPT — بمفتاحك الخاص، محفوظ في جهازك.",ho3:"بصراحة: Fast.com يفتح كرابط خارجي مبيّن؛ SF Surf ما يدّعيش أنه مدمج.",mbps:"Mb/s — مثال للعرض",pt:"في كل بلاصة، بصراحة.",pl:"كل منصة تقول بالضبط وين راهي واصلة.",wtag:"متوفر · موقّع من Microsoft",wp:"النسخة الكاملة: تبويبات فوق، Safe Shield، مساعد، ترجمة، 7 لغات. من المتجر موقّعة من Microsoft؛ نسخة GitHub تبقى غير موقّعة.",wbtn:"Microsoft Store",atag:"نموذج أولي · تجربة مباشرة",ap:"نموذج 0.1.0 في APK مباشر: تبويبات، حظر أساسي، 7 لغات. مازال ماشي في متجر — التجربة على هاتف حقيقي هي اللي تقرر.",abtn:"حمّل الـAPK",itag:"كود المصدر · مازال ماشي في App Store",ip:"كود SwiftUI موجود بكل الميزات الممكنة في iOS. يستنى Mac/Xcode باش يتبنى ويتجرب على iPhone حقيقي.",ibtn:"شوف الكود",pwtag:"تتجرب دروك",pwp:"نسخة الويب تتثبت من Safari: مشاركة ← إضافة إلى الشاشة الرئيسية. ماشي تطبيق iOS الكامل، وهي تقولها.",pwbtn:"جرّب الـPWA",dk:"الشفافية",dt:"غير ربحي. بالصح.",dp:"SF Surf طوّره فؤاد، مطوّر جزائري، بلا إعلانات، بلا تتبع، بلا بيع بيانات. الأمان والوظائف الأساسية مجانية دائماً. محرك SF Quantum Engine مازال بحث — ما يخدمش بعد داخل SF Surf.",f1t:"بياناتك تبقى عندك",f1:"بلا حساب، بلا خادم SF Surf، السجل والمفضلة محلياً.",f2t:"كود مفتوح للقراءة",f2:"الكود في GitHub، برخصة غير ربحية تمنع الاستغلال.",f3t:"قهوة، إذا حبيت",f3:"تبرع مرة واحدة واختياري، بلا اشتراك. ما يفتح حتى حاجة: كلش مجاني من قبل.",dbtn:"حمّل SF Surf",priv:"الخصوصية",coffee:"اعرض قهوة",foot:"طوّره فؤاد، مطوّر جزائري · غير ربحي · الأمان والوظائف الأساسية مجانية دائماً."},
+en:{n1:"Safety",n2:"Family",n3:"Speed",n4:"Platforms",n5:"Transparency",dl:"Download",eye:"Non-profit · Algeria",h1a:"Light.",h1b:"Fast.",h1c:"Safe.",sub:"A browser at the service of people: no ads, no tracking, no data selling. Developed by Fouad, an Algerian developer.",cta1:"Get it on Microsoft Store",cta2:"All platforms",cap:"A real screenshot of SF Surf on Windows — not an illustration.",s1:"languages, including Arabic RTL",s2:"platforms",s3:"ads",s4:"tracking, accounts, data selling",k1:"Safety",t1:"Protected from the first open.",p1:"Ad and tracker blocking, warnings on deceptive sites, permissions denied by default, isolated private mode.",ho1:"Honestly: no blocking is 100%. SF Surf says so instead of hiding it.",k2:"Safe Shield",t2:"Children, kept safe.",p2:"A parent PIN, an allowlist of sites, sensitive-category blocking, safe search, and a time limit.",ho2:"Honestly: Safe Shield helps; it does not replace parents being present.",sw1:"Allowed sites only",sw2:"Safe search",sw3:"Limit: 60 minutes",k3:"Speed + Assistant",t3:"Fast, and it thinks with you.",p3:"Built-in speed test, only when you press. Your choice of assistant — Claude, Gemini, ChatGPT — with your own key, kept on your device.",ho3:"Honestly: Fast.com opens as a labelled external link; SF Surf does not pretend to embed it.",mbps:"Mb/s — display example",pt:"Everywhere, honestly.",pl:"Each platform says exactly where it stands.",wtag:"Available · Signed by Microsoft",wp:"The full version: top tabs, Safe Shield, assistant, translation, 7 languages. From the Store it is signed by Microsoft; the GitHub build stays unsigned.",wbtn:"Microsoft Store",atag:"Prototype · Direct test",ap:"Prototype 0.1.0 as a direct APK: tabs, basic blocking, 7 languages. Not on a store yet — the real-phone test decides what is next.",abtn:"Download the APK",itag:"Source code · Not on the App Store yet",ip:"The SwiftUI source exists with every feature iOS allows. It waits for a Mac/Xcode to be compiled and tested on a real iPhone.",ibtn:"View the code",pwtag:"Try it now",pwp:"The web version installs from Safari: Share → Add to Home Screen. It is not the full iOS app, and it says so.",pwbtn:"Try the PWA",dk:"Transparency",dt:"Non-profit. For real.",dp:"SF Surf is developed by Fouad, an Algerian developer, with no ads, no tracking, no data selling. Security and core features will always be free. The SF Quantum Engine is research — it does not power SF Surf yet.",f1t:"Your data stays with you",f1:"No account, no SF Surf server, history and favorites stored locally.",f2t:"Code open to read",f2:"The code is on GitHub, under a non-profit licence that prevents exploitation.",f3t:"A coffee, if you like",f3:"A one-time optional donation, no subscription. It unlocks nothing: everything is already free.",dbtn:"Download SF Surf",priv:"Privacy",coffee:"Buy a coffee",foot:"Developed by Fouad, an Algerian developer · Non-profit · Security and core features are always free."}
+};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setLang(l){document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
+document.querySelectorAll('[data-i]').forEach(e=>{const v=I[l][e.dataset.i];if(v)e.textContent=v});
+document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===l));
+try{localStorage.setItem('sf-lang',l)}catch(e){}}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+let saved=null;try{saved=localStorage.getItem('sf-lang')}catch(e){}
+setLang(saved||((navigator.language||'fr').startsWith('ar')?'ar':(navigator.language||'fr').startsWith('en')?'en':'fr'));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('inview');io.unobserve(e.target);
+e.target.querySelectorAll('[data-count]').forEach(c=>{const end=+c.dataset.count;if(reduced||end===0){c.textContent=end;return}
+const t0=performance.now();(function tick(t){const p=Math.min(1,(t-t0)/1100);c.textContent=Math.round(end*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(tick)})(t0);});}),{threshold:.22});
+document.querySelectorAll('.rv,.rv-l,.rv-r,.visual').forEach(e=>io.observe(e));
+const frame=document.getElementById('frame'),prog=document.getElementById('prog');let ticking=false;
+function onScroll(){const y=scrollY,h=document.documentElement.scrollHeight-innerHeight;prog.style.width=(h?y/h*100:0)+'%';
+if(!reduced){const p=Math.min(1,Math.max(0,y/520));frame.style.transform=`rotateX(${9*(1-p)}deg) translateY(${30*(1-p)}px) scale(${.97+.03*p})`}ticking=false}
+addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});onScroll();
+if(!reduced&&matchMedia('(pointer:fine)').matches){const stage=document.querySelector('.stage');
+stage.addEventListener('mousemove',e=>{const r=stage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+frame.style.transform=`rotateX(${-y*3}deg) rotateY(${x*3.5}deg)`});
+stage.addEventListener('mouseleave',onScroll);}
 </script>
-</body>
-</html>
+</body></html>
