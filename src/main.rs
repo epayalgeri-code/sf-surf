@@ -227,7 +227,10 @@ window.__extSet=(id,v)=>{v?on.add(id):on.delete(id);apply()};
 if(document.readyState=='loading')addEventListener('DOMContentLoaded',apply);else apply();
 })();
 "#;
-const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted||!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='d'&&!e.shiftKey?'favtoggle':k=='f'?'findopen':(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
+// 0.1.45 أساسيات لوحة المفاتيح: Ctrl+R/F5 تحديث، Ctrl+Tab وCtrl+PageDown
+// التبويب الجاي، Ctrl+Shift+Tab وCtrl+PageUp اللي قبلو، Ctrl+1..9 قفز
+// مباشر (9 = آخر تبويب). خفيف: بلا واجهة جديدة وبلا نصوص جديدة.
+const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted)return;if(e.key=='F5'&&!e.altKey){e.preventDefault();window.ipc.postMessage('reload');return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='d'&&!e.shiftKey?'favtoggle':k=='f'?'findopen':k=='r'?'reload':k=='tab'?(e.shiftKey?'prevtab':'nexttab'):k=='pagedown'?'nexttab':k=='pageup'?'prevtab':(k>='1'&&k<='9')?'selnum|'+k:(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
 fn rect(w: &Window, x: f64, y: f64) -> Rect {
@@ -1091,7 +1094,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "favtoggle", "zoomin", "zoomout", "zoomreset", "errretry", "errhome"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") {
+            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "favtoggle", "zoomin", "zoomout", "zoomreset", "errretry", "errhome", "reload", "nexttab", "prevtab"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") || m.starts_with("selnum|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
@@ -2534,6 +2537,16 @@ fn main() {
                               .iter().any(|h| arg == *h || arg.starts_with(&format!("{h}/"))) => { open = Some(arg.into()); open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
                     "search" if !arg.trim().is_empty() => { open = Some(address(arg)); open_priv = web_idx.map(|i| tabs[i].private).unwrap_or(false); open_prof = cur_prof.clone(); }
                     "focus" => { let _ = ui.focus(); let _ = ui.evaluate_script("u.select()"); }
+                    // 0.1.45: تنقّل بين التبويبات بالكيبورد، يدور في الطرفين.
+                    "nexttab" | "prevtab" => { if tabs.len() > 1 { if let Some(i) = cur {
+                        let n = tabs.len();
+                        let j = if cmd == "nexttab" { (i + 1) % n } else { (i + n - 1) % n };
+                        active = tabs[j].id; wake_tab(&mut tabs[j]);
+                        if !tabs[j].settings { last_web = active; } } } }
+                    "selnum" => { let d: usize = arg.trim().parse().unwrap_or(0);
+                        let j = if d == 9 { tabs.len().checked_sub(1) } else if (1..=8).contains(&d) && d <= tabs.len() { Some(d - 1) } else { None };
+                        if let Some(j) = j { active = tabs[j].id; wake_tab(&mut tabs[j]);
+                            if !tabs[j].settings { last_web = active; } } }
                     "sel" => { active = arg.parse().unwrap_or(active);
                         if let Some(t) = tabs.iter_mut().find(|t| t.id == active) { wake_tab(t); }
                         if tabs.iter().any(|t| t.id == active && !t.settings) { last_web = active; } }
