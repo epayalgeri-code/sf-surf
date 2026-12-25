@@ -16,16 +16,18 @@ browsers, without ads, tracking, or selling user data — ever.
 ## Platforms / المنصات
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><img src="assets/platforms/sf-surf-windows.svg" alt="SF Surf for Windows — get it on Microsoft Store (illustration, not a screenshot)" width="32%"></a>
-  <a href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk"><img src="assets/platforms/sf-surf-android.svg" alt="SF Surf for Android — prototype 0.1.1, APK 0.1.0 to test now (illustration, not a screenshot)" width="32%"></a>
-  <a href="ios/README.md"><img src="assets/platforms/sf-surf-ios.svg" alt="SF Surf for iOS — source prototype 0.1.0, not on the App Store yet (illustration, not a screenshot)" width="32%"></a>
+  <a href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><img src="assets/platforms/sf-surf-windows.svg" alt="SF Surf for Windows — get it on Microsoft Store (illustration, not a screenshot)" width="24%"></a>
+  <a href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk"><img src="assets/platforms/sf-surf-android.svg" alt="SF Surf for Android — prototype 0.1.1, APK 0.1.0 to test now (illustration, not a screenshot)" width="24%"></a>
+  <a href="ios/README.md"><img src="assets/platforms/sf-surf-ios.svg" alt="SF Surf for iOS — source prototype 0.1.0, not on the App Store yet (illustration, not a screenshot)" width="24%"></a>
+  <a href="https://epayalgeri-code.github.io/sf-surf/pwa/"><img src="assets/platforms/sf-surf-pwa.svg" alt="SF Surf PWA — Try PWA now / جرّب PWA دروك (illustration, not a screenshot)" width="24%"></a>
 </p>
 
 - **Windows:** [Get SF Surf on Microsoft Store](https://apps.microsoft.com/detail/9PDLX70G5S5Z) — Store installs are signed by Microsoft. The GitHub build below remains unsigned.
 - **Android:** prototype **0.1.1** (source in [`android/`](android/README.md)); the APK you can test now is **0.1.0**: [download SF-Surf-Android-0.1.0.apk](https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk). The 0.1.1 APK upload is still pending; 0.1.0 has no updater, so 0.1.1 will need one manual install over it.
-- **iOS:** first **source prototype 0.1.0** in [`ios/`](ios/README.md) (Swift + WKWebView, all features as far as iOS honestly allows) — **not compiled/tested on a real iPhone and not on the App Store yet**; that needs a Mac/Xcode and an Apple Developer account. To try the SF Surf interface on an iPhone now, install the [**PWA**](pwa/README.md) from Safari (Share → Add to Home Screen) once GitHub Pages is enabled: https://epayalgeri-code.github.io/sf-surf/pwa/ — honest limit: a PWA cannot show every site inside itself (many block embedding), so sites open in Safari.
+- **iOS:** first **source prototype 0.1.0** in [`ios/`](ios/README.md) (Swift + WKWebView, all features as far as iOS honestly allows) — **not compiled/tested on a real iPhone and not on the App Store yet**; that needs a Mac/Xcode and an Apple Developer account.
+- **PWA — [Try PWA now / جرّب PWA دروك](https://epayalgeri-code.github.io/sf-surf/pwa/):** live now; open it in Safari on iPhone and install it (Share → Add to Home Screen). Source and honest limits in [`pwa/`](pwa/README.md): a PWA is not a full iOS app and cannot show every site inside itself (many block embedding), so sites open in Safari.
 
-الصور رسوم توضيحية، ماشي لقطات شاشة. ويندوز متوفر في Microsoft Store، أندرويد نسخة تجريبية للتجربة، وiOS عندها أول نموذج مصدري 0.1.0 في مجلد ios — ما زال ما تجربش على iPhone وما كانش في App Store.
+الصور رسوم توضيحية، ماشي لقطات شاشة. ويندوز متوفر في Microsoft Store، أندرويد نسخة تجريبية للتجربة، وiOS عندها أول نموذج مصدري 0.1.0 في مجلد ios — ما زال ما تجربش على iPhone وما كانش في App Store. والـPWA خدامة دروك: جرّبها من Safari وزيدها للشاشة الرئيسية.
 
 ## Features today / المزايا الحالية
 
