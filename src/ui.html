@@ -117,12 +117,12 @@ const rtl=LANG=='ar';q('back').innerHTML=sfIcon(rtl?'chevR':'chevL',16);q('fwd')
 function setLang(l){setLangBase(l);applyLang();if(document.getElementById('rest').style.display=='flex')restShow(restMins);if(permCur)permShow(permCur[0],permCur[1],permCur[2]);if(dlState&&document.getElementById('dltoast').style.display=='flex'){if(dlState[0]=='start')dlStart(dlState[1]);else dlDone(dlState[1],dlState[2])}renderLast()}
 try{applyLang()}catch(e){}
 let dlTimer=null,dlState=null;
-function dlShow(tx,btns,ic){const e=document.getElementById('dltoast');const d=document.getElementById('dltx');d.innerHTML=ic?sfIcon(ic,16)+' ':'';d.append(document.createTextNode(tx));
+function dlShow(tx,btns,ic,noOpen){const e=document.getElementById('dltoast');const d=document.getElementById('dltx');d.innerHTML=ic?sfIcon(ic,16)+' ':'';d.append(document.createTextNode(tx));
 document.getElementById('dlshowb').textContent=T.showInFolder;document.getElementById('dlopenb').textContent=T.openFile;
-document.getElementById('dlshowb').style.display=btns?'':'none';document.getElementById('dlopenb').style.display=btns?'':'none';
+document.getElementById('dlshowb').style.display=btns?'':'none';document.getElementById('dlopenb').style.display=(btns&&!noOpen)?'':'none';
 e.style.display='flex';clearTimeout(dlTimer);if(btns)dlTimer=setTimeout(()=>e.style.display='none',12000)}
 function dlStart(n){dlState=['start',n,true];dlShow(T.dling+' '+n,false,'download')}
-function dlDone(n,ok){dlState=['done',n,ok];dlShow((ok?T.dlDone:T.dlFail)+' '+n,ok,ok?'check':'x')}
+function dlDone(n,ok){dlState=['done',n,ok];const exec=ok&&/\.(exe|msi|bat|cmd|ps1|scr|com|pif|hta|vbs|vbe|js|jse|wsf|wsh|jar|lnk|reg|dll|sys|appx|msix)$/i.test(String(n).replace(/[. ]+$/,''));dlShow((ok?T.dlDone:T.dlFail)+' '+n+(exec?' — '+T.dlExec:''),ok,exec?'shield':ok?'check':'x',exec)}
 function shotDone(n,ok,copy){dlState=null;dlShow(ok?(copy?T.shotCopied:T.shotSaved+' '+n):T.shotFail,ok&&!copy,ok?'shot':'x');if(ok&&copy)dlTimer=setTimeout(()=>document.getElementById('dltoast').style.display='none',6000)}
 document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
