@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SF Surf PWA</title>
+<meta name="description" content="SF Surf — light, safe, non-profit PWA prototype by Fouad, from Algeria.">
+<meta name="theme-color" content="#0a7a42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SF Surf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--green:#0a7a42;--red:#d92323;--bg:#fff;--card:#f4f7f5;--text:#14201a;--muted:#5b6b62;--border:#d9e4dd}
+body.dark{--bg:#101613;--card:#1a221e;--text:#eef5f0;--muted:#a7b8ad;--border:#2c3a32}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border);padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;z-index:5}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.tab{flex:0 0 auto;max-width:150px;padding:7px 10px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.bar{display:flex;gap:6px}.bar input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:16px}
+button{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:15px}
+button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+main{padding:14px 14px calc(env(safe-area-inset-bottom) + 84px);max-width:760px;margin:auto}
+.logo{font-size:54px;font-weight:800;text-align:center;margin:18px 0 2px}.logo .s{color:var(--green)}.logo .f{color:var(--red)}
+.sub{text-align:center;color:var(--muted);margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0}
+.card h2{font-size:17px;margin:0 0 8px}.small{color:var(--muted);font-size:13px;line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.grid button{padding:14px 6px}.list button{display:block;width:100%;text-align:start;margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{width:100%;height:62vh;border:1px solid var(--border);border-radius:14px;background:#fff}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:var(--bg);border-top:1px solid var(--border);padding:8px 4px calc(env(safe-area-inset-bottom) + 8px);z-index:5}
+nav button{border:0;background:transparent;font-size:13px}nav button.on{color:var(--green);font-weight:700}
+select,input[type=text],input[type=password],textarea{width:100%;padding:11px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);font-size:16px;margin:6px 0}
+label{display:block;margin:10px 0}.warn{border-color:var(--red)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <form class="bar" id="goForm">
+    <button type="button" id="newTab" aria-label="+">＋</button>
+    <input id="addr" inputmode="url" autocomplete="off" placeholder="SF Surf">
+    <button class="primary" type="submit" id="goBtn">Go</button>
+    <button type="button" id="star" aria-label="bookmark">☆</button>
+  </form>
+</header>
+<main>
+  <section id="view-home">
+    <div class="logo"><span class="s">S</span><span class="f">F</span> Surf</div>
+    <div class="sub" id="tagline"></div>
+    <div class="card warn"><h2 id="honestTitle"></h2><p class="small" id="honestText"></p></div>
+    <div class="grid" id="shortcuts"></div>
+    <div class="card"><h2 id="installTitle"></h2><p class="small" id="installText"></p></div>
+  </section>
+  <section id="view-page" hidden>
+    <div class="card"><h2 id="pageTitle"></h2><p class="small" id="pageNote"></p>
+      <button class="primary" id="openExternal"></button>
+      <button id="tryEmbed"></button>
+    </div>
+    <iframe id="frame" title="SF Surf page" hidden sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+  </section>
+  <section id="view-library" hidden>
+    <div class="card"><h2 id="bmTitle"></h2><div class="list" id="bookmarks"></div></div>
+    <div class="card"><h2 id="histTitle"></h2><div class="list" id="history"></div>
+      <button id="clearHist"></button></div>
+  </section>
+  <section id="view-tools" hidden>
+    <div class="card"><h2>Safe Shield</h2><p class="small" id="shieldText"></p>
+      <label><input type="checkbox" id="shieldOn"> <span id="shieldOnLabel"></span></label>
+      <input type="password" id="shieldPin" inputmode="numeric" placeholder="PIN">
+      <button id="shieldSave"></button><p class="small" id="shieldMsg"></p></div>
+    <div class="card"><h2 id="speedTitle"></h2><p class="small" id="speedText"></p>
+      <button class="primary" id="speedBtn"></button><p id="speedOut"></p>
+      <button id="fastBtn">Fast.com (Netflix)</button></div>
+    <div class="card"><h2 id="aiTitle"></h2><p class="small" id="aiText"></p>
+      <select id="aiProvider"><option value="gemini">Gemini</option><option value="openai">ChatGPT / OpenAI</option><option value="anthropic">Claude</option></select>
+      <input type="password" id="aiKey" autocomplete="off" placeholder="API key">
+      <textarea id="aiPrompt" rows="3"></textarea>
+      <button class="primary" id="aiSend"></button><p class="small" id="aiOut"></p></div>
+  </section>
+  <section id="view-settings" hidden>
+    <div class="card"><h2 id="setTitle"></h2>
+      <label><span id="langLabel"></span><select id="lang">
+        <option value="ar">العربية</option><option value="fr">Français</option><option value="en">English</option>
+        <option value="zh">中文</option><option value="es">Español</option><option value="de">Deutsch</option><option value="tr">Türkçe</option>
+      </select></label>
+      <label><span id="engineLabel"></span><select id="engine">
+        <option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option>
+      </select></label>
+      <label><input type="checkbox" id="dark"> <span id="darkLabel"></span></label>
+      <button id="clearData"></button>
+    </div>
+    <div class="card"><h2 id="aboutTitle"></h2><p class="small" id="aboutText"></p></div>
+  </section>
+</main>
+<nav id="nav"></nav>
+<script>
+const I18N = {
+ar:{dir:'rtl',tag:'خفيف · آمن · غير ربحي — نموذج PWA للتجربة',go:'اذهب',addr:'ابحث أو اكتب عنوان موقع',home:'الرئيسية',lib:'المكتبة',tools:'أدوات',set:'الإعدادات',honest:'بصراحة: ماشي تطبيق iOS كامل',honestT:'هذه PWA تتثبت من Safari في الشاشة الرئيسية. ما تقدرش تعرض كل المواقع داخلها: مواقع كثيرة (Google، YouTube…) تمنع التضمين بـ X-Frame-Options، لذا نفتحها في Safari. بلا حظر إعلانات حقيقي وبلا VPN.',install:'التثبيت في iPhone',installT:'افتح هذا الرابط في Safari ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية» ← إضافة. تظهر أيقونة SF Surf وتفتح كتطبيق.',open:'افتح في Safari',embed:'جرّب العرض داخل SF Surf',pageNote:'إذا بقات الصفحة فارغة، الموقع يمنع التضمين — افتحه في Safari.',bm:'المفضلة',hist:'السجل',clear:'امسح السجل',shield:'حماية أساسية: تمنع كلمات/مواقع للبالغين والقمار وتفرض البحث الآمن. ماشي 100%، والـPIN هنا رادع محلي فقط ماشي تشفير.',shieldOn:'تفعيل Safe Shield',save:'احفظ',speed:'تجربة السرعة',speedT:'عند الضغط فقط، القياس عبر speed.cloudflare.com (حوالي 5MB). SF Surf ما يجمع والو.',start:'ابدأ القياس',ai:'المساعد (مفتاحك)',aiT:'تحذير: المفتاح يبقى في ذاكرة الجلسة فقط وما يتحفظش. المتصفح يبعثو مباشرة للمزود؛ بعض المزودين يمنعو الطلبات من المتصفح (CORS) فيفشل الاتصال. ما تدخلش مفتاح مهم.',send:'ابعث',lang:'اللغة',engine:'محرك البحث',dark:'الوضع الليلي',clearData:'امسح كل البيانات المحلية',about:'حول SF Surf',aboutT:'طوّره فؤاد، مطوّر جزائري. مشروع غير ربحي: بلا إعلانات، بلا تتبع، بلا بيع بيانات. الأمان والوظائف الأساسية مجانية دائماً.',blocked:'Safe Shield منع هذا الموقع.',saved:'تحفظ.',empty:'فارغ.',measuring:'نقيس…',done:'كملت.',fail:'فشل: '},
+fr:{dir:'ltr',tag:'Léger · sûr · non lucratif — prototype PWA',go:'Aller',addr:'Rechercher ou saisir une adresse',home:'Accueil',lib:'Bibliothèque',tools:'Outils',set:'Réglages',honest:'Honnêtement : pas une vraie app iOS',honestT:'Ceci est une PWA installable depuis Safari. Elle ne peut pas afficher tous les sites : beaucoup (Google, YouTube…) bloquent l’intégration via X-Frame-Options, on les ouvre donc dans Safari. Pas de vrai blocage pub, pas de VPN.',install:'Installer sur iPhone',installT:'Ouvrez ce lien dans Safari → Partager → « Sur l’écran d’accueil » → Ajouter.',open:'Ouvrir dans Safari',embed:'Essayer dans SF Surf',pageNote:'Page blanche = site qui bloque l’intégration. Ouvrez-le dans Safari.',bm:'Favoris',hist:'Historique',clear:'Effacer l’historique',shield:'Protection de base : bloque adulte/jeux d’argent, force la recherche sécurisée. Pas 100 %, PIN = simple dissuasion locale.',shieldOn:'Activer Safe Shield',save:'Enregistrer',speed:'Test de vitesse',speedT:'Sur appui seulement, via speed.cloudflare.com (~5 Mo). SF Surf ne collecte rien.',start:'Mesurer',ai:'Assistant (votre clé)',aiT:'Attention : clé en mémoire de session seulement, jamais sauvegardée. Le navigateur l’envoie au fournisseur ; certains bloquent via CORS. N’entrez pas une clé importante.',send:'Envoyer',lang:'Langue',engine:'Moteur de recherche',dark:'Mode nuit',clearData:'Effacer les données locales',about:'À propos',aboutT:'Développé par Fouad, développeur algérien. Non lucratif : sans pub, sans suivi, sans vente de données. Sécurité et fonctions essentielles toujours gratuites.',blocked:'Safe Shield a bloqué ce site.',saved:'Enregistré.',empty:'Vide.',measuring:'Mesure…',done:'Terminé.',fail:'Échec : '},
+en:{dir:'ltr',tag:'Light · safe · non-profit — PWA prototype',go:'Go',addr:'Search or type a web address',home:'Home',lib:'Library',tools:'Tools',set:'Settings',honest:'Honestly: not a full iOS app',honestT:'This is a PWA you install from Safari to the Home Screen. It cannot show every site inside itself: many sites (Google, YouTube…) block embedding with X-Frame-Options, so we open them in Safari. No real ad blocking, no VPN.',install:'Install on iPhone',installT:'Open this link in Safari → Share → “Add to Home Screen” → Add. SF Surf gets its own icon and opens like an app.',open:'Open in Safari',embed:'Try showing inside SF Surf',pageNote:'Blank page means the site blocks embedding — open it in Safari.',bm:'Bookmarks',hist:'History',clear:'Clear history',shield:'Basic protection: blocks adult/gambling keywords and forces safe search. Not 100%; the PIN is a local deterrent, not encryption.',shieldOn:'Enable Safe Shield',save:'Save',speed:'Speed test',speedT:'Only when you press, measured via speed.cloudflare.com (~5 MB). SF Surf collects nothing.',start:'Start measuring',ai:'Assistant (your key)',aiT:'Caution: the key stays in session memory only and is never saved. Your browser sends it directly to the provider; some providers block browser requests (CORS). Do not enter an important key.',send:'Send',lang:'Language',engine:'Search engine',dark:'Night mode',clearData:'Erase all local data',about:'About SF Surf',aboutT:'Developed by Fouad, an Algerian developer. Non-profit: no ads, no tracking, no data selling. Security and core functions are always free.',blocked:'Safe Shield blocked this site.',saved:'Saved.',empty:'Empty.',measuring:'Measuring…',done:'Done.',fail:'Failed: '},
+zh:{dir:'ltr',tag:'轻量 · 安全 · 非营利 — PWA 原型',go:'前往',addr:'搜索或输入网址',home:'主页',lib:'资料库',tools:'工具',set:'设置',honest:'实话：不是完整的 iOS 应用',honestT:'这是可从 Safari 安装到主屏幕的 PWA。它无法在内部显示所有网站：许多网站（Google、YouTube…）用 X-Frame-Options 阻止嵌入，因此在 Safari 中打开。没有真正的广告拦截，也没有 VPN。',install:'在 iPhone 上安装',installT:'在 Safari 打开此链接 → 分享 →“添加到主屏幕”→ 添加。',open:'在 Safari 打开',embed:'尝试在 SF Surf 内显示',pageNote:'空白表示网站阻止嵌入——请在 Safari 打开。',bm:'收藏',hist:'历史',clear:'清除历史',shield:'基本保护：拦截成人/赌博关键词并强制安全搜索。不是 100%；PIN 只是本地威慑，不是加密。',shieldOn:'启用 Safe Shield',save:'保存',speed:'测速',speedT:'仅在点击时通过 speed.cloudflare.com 测量（约 5MB）。SF Surf 不收集任何数据。',start:'开始测量',ai:'助手（你的密钥）',aiT:'注意：密钥仅保存在会话内存中，永不保存。浏览器直接发送给服务商；有些服务商会用 CORS 阻止。不要输入重要密钥。',send:'发送',lang:'语言',engine:'搜索引擎',dark:'夜间模式',clearData:'清除所有本地数据',about:'关于 SF Surf',aboutT:'由阿尔及利亚开发者 Fouad 开发。非营利：无广告、无跟踪、不出售数据。安全与核心功能永远免费。',blocked:'Safe Shield 已拦截此网站。',saved:'已保存。',empty:'空。',measuring:'测量中…',done:'完成。',fail:'失败：'},
+es:{dir:'ltr',tag:'Ligero · seguro · sin ánimo de lucro — prototipo PWA',go:'Ir',addr:'Buscar o escribir una dirección',home:'Inicio',lib:'Biblioteca',tools:'Herramientas',set:'Ajustes',honest:'Con honestidad: no es una app iOS completa',honestT:'Es una PWA instalable desde Safari. No puede mostrar todos los sitios: muchos (Google, YouTube…) bloquean la inserción con X-Frame-Options, así que se abren en Safari. Sin bloqueo real de anuncios ni VPN.',install:'Instalar en iPhone',installT:'Abre este enlace en Safari → Compartir → «Añadir a pantalla de inicio» → Añadir.',open:'Abrir en Safari',embed:'Probar dentro de SF Surf',pageNote:'Página en blanco = el sitio bloquea la inserción. Ábrelo en Safari.',bm:'Favoritos',hist:'Historial',clear:'Borrar historial',shield:'Protección básica: bloquea adulto/apuestas y fuerza búsqueda segura. No es 100 %; el PIN es solo disuasión local.',shieldOn:'Activar Safe Shield',save:'Guardar',speed:'Prueba de velocidad',speedT:'Solo al pulsar, vía speed.cloudflare.com (~5 MB). SF Surf no recoge nada.',start:'Medir',ai:'Asistente (tu clave)',aiT:'Atención: la clave queda solo en memoria de sesión, nunca se guarda. Algunos proveedores bloquean por CORS. No uses una clave importante.',send:'Enviar',lang:'Idioma',engine:'Buscador',dark:'Modo noche',clearData:'Borrar datos locales',about:'Acerca de',aboutT:'Desarrollado por Fouad, desarrollador argelino. Sin ánimo de lucro: sin anuncios, sin rastreo, sin venta de datos. Seguridad y funciones esenciales siempre gratis.',blocked:'Safe Shield bloqueó este sitio.',saved:'Guardado.',empty:'Vacío.',measuring:'Midiendo…',done:'Listo.',fail:'Error: '},
+de:{dir:'ltr',tag:'Leicht · sicher · gemeinnützig — PWA-Prototyp',go:'Los',addr:'Suchen oder Adresse eingeben',home:'Start',lib:'Bibliothek',tools:'Werkzeuge',set:'Einstellungen',honest:'Ehrlich: keine volle iOS-App',honestT:'Dies ist eine PWA, die du aus Safari zum Home-Bildschirm installierst. Sie kann nicht jede Seite innen zeigen: Viele (Google, YouTube…) blockieren Einbettung per X-Frame-Options, also öffnen wir sie in Safari. Kein echter Adblock, kein VPN.',install:'Auf iPhone installieren',installT:'Link in Safari öffnen → Teilen → „Zum Home-Bildschirm“ → Hinzufügen.',open:'In Safari öffnen',embed:'In SF Surf anzeigen',pageNote:'Leere Seite = Seite blockiert Einbettung. In Safari öffnen.',bm:'Lesezeichen',hist:'Verlauf',clear:'Verlauf löschen',shield:'Basisschutz: blockiert Erwachsene/Glücksspiel, erzwingt Safe Search. Nicht 100 %; PIN ist nur lokale Abschreckung.',shieldOn:'Safe Shield aktivieren',save:'Speichern',speed:'Speedtest',speedT:'Nur auf Druck, über speed.cloudflare.com (~5 MB). SF Surf sammelt nichts.',start:'Messen',ai:'Assistent (dein Schlüssel)',aiT:'Achtung: Schlüssel nur im Sitzungsspeicher, nie gespeichert. Manche Anbieter blockieren per CORS. Keinen wichtigen Schlüssel eingeben.',send:'Senden',lang:'Sprache',engine:'Suchmaschine',dark:'Nachtmodus',clearData:'Lokale Daten löschen',about:'Über SF Surf',aboutT:'Entwickelt von Fouad, algerischer Entwickler. Gemeinnützig: keine Werbung, kein Tracking, kein Datenverkauf. Sicherheit und Kernfunktionen immer kostenlos.',blocked:'Safe Shield hat diese Seite blockiert.',saved:'Gespeichert.',empty:'Leer.',measuring:'Messe…',done:'Fertig.',fail:'Fehler: '},
+tr:{dir:'ltr',tag:'Hafif · güvenli · kâr amacı gütmeyen — PWA prototipi',go:'Git',addr:'Ara veya adres yaz',home:'Ana sayfa',lib:'Kütüphane',tools:'Araçlar',set:'Ayarlar',honest:'Dürüstçe: tam bir iOS uygulaması değil',honestT:'Bu, Safari’den Ana Ekran’a kurulan bir PWA. Her siteyi içinde gösteremez: birçok site (Google, YouTube…) X-Frame-Options ile gömmeyi engeller, Safari’de açarız. Gerçek reklam engelleme ve VPN yok.',install:'iPhone’a kur',installT:'Bağlantıyı Safari’de aç → Paylaş → “Ana Ekrana Ekle” → Ekle.',open:'Safari’de aç',embed:'SF Surf içinde dene',pageNote:'Boş sayfa = site gömmeyi engelliyor. Safari’de aç.',bm:'Yer imleri',hist:'Geçmiş',clear:'Geçmişi temizle',shield:'Temel koruma: yetişkin/kumar engeller, güvenli aramayı zorlar. %100 değil; PIN yalnızca yerel caydırıcıdır.',shieldOn:'Safe Shield’i aç',save:'Kaydet',speed:'Hız testi',speedT:'Yalnızca basınca, speed.cloudflare.com ile (~5 MB). SF Surf hiçbir şey toplamaz.',start:'Ölç',ai:'Asistan (anahtarın)',aiT:'Dikkat: anahtar yalnızca oturum belleğinde kalır, kaydedilmez. Bazı sağlayıcılar CORS ile engeller. Önemli anahtar girme.',send:'Gönder',lang:'Dil',engine:'Arama motoru',dark:'Gece modu',clearData:'Yerel verileri sil',about:'SF Surf hakkında',aboutT:'Cezayirli geliştirici Fouad tarafından geliştirildi. Kâr amacı gütmez: reklam yok, izleme yok, veri satışı yok. Güvenlik ve temel işlevler her zaman ücretsiz.',blocked:'Safe Shield bu siteyi engelledi.',saved:'Kaydedildi.',empty:'Boş.',measuring:'Ölçülüyor…',done:'Bitti.',fail:'Başarısız: '}
+};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('sfsurf.'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('sfsurf.'+k, JSON.stringify(v)); }catch(e){} }
+};
+let lang = store.get('lang', 'ar'); if(!I18N[lang]) lang = 'ar';
+let tabs = store.get('tabs', [{title:'SF Surf', url:''}]);
+let active = Math.min(store.get('active', 0), tabs.length - 1);
+let bookmarks = store.get('bookmarks', []);
+let history = store.get('history', []);
+let view = 'home';
+const SHORTCUTS = [['Wikipedia','https://www.wikipedia.org'],['YouTube','https://www.youtube.com'],['Google','https://www.google.com'],['DuckDuckGo','https://duckduckgo.com'],['GitHub','https://github.com/epayalgeri-code/sf-surf'],['Microsoft Store','https://apps.microsoft.com/detail/9PDLX70G5S5Z']];
+const BLOCKED_WORDS = ['porn','xxx','adult','casino','betting','gambling','poker'];
+function t(){ return I18N[lang]; }
+function saveAll(){ store.set('tabs', tabs); store.set('active', active); store.set('bookmarks', bookmarks); store.set('history', history); }
+function searchUrl(q){
+  const engine = store.get('engine', 'ddg'); const shield = store.get('shield', false);
+  if(engine === 'google') return 'https://www.google.com/search?q=' + encodeURIComponent(q) + (shield ? '&safe=active' : '');
+  if(engine === 'bing') return 'https://www.bing.com/search?q=' + encodeURIComponent(q) + (shield ? '&adlt=strict' : '');
+  return 'https://duckduckgo.com/?q=' + encodeURIComponent(q) + (shield ? '&kp=1' : '');
+}
+function normalize(input){
+  const s = input.trim(); if(!s) return '';
+  if(/^https?:\/\//i.test(s)) return s;
+  if(/^[^\s]+\.[^\s]{2,}(\/\S*)?$/.test(s)) return 'https://' + s;
+  return searchUrl(s);
+}
+function shieldBlocks(url){
+  if(!store.get('shield', false)) return false;
+  const low = url.toLowerCase();
+  return BLOCKED_WORDS.some(w => low.includes(w));
+}
+function show(v){
+  view = v;
+  ['home','page','library','tools','settings'].forEach(x => $('view-'+x).hidden = x !== v);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if(v === 'library') renderLibrary();
+}
+function renderTabs(){
+  $('tabs').innerHTML = '';
+  tabs.forEach((tab, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (i === active ? ' on' : '');
+    b.textContent = tab.title || tab.url || 'SF Surf';
+    b.onclick = () => { active = i; saveAll(); renderTabs(); openTab(); };
+    b.ondblclick = () => { if(tabs.length > 1){ tabs.splice(i,1); active = Math.max(0, active-1); saveAll(); renderTabs(); openTab(); } };
+    $('tabs').appendChild(b);
+  });
+  const cur = tabs[active];
+  $('addr').value = cur && cur.url ? cur.url : '';
+  $('star').textContent = cur && bookmarks.some(b => b.url === cur.url) ? '★' : '☆';
+}
+function openTab(){
+  const cur = tabs[active];
+  if(!cur || !cur.url){ show('home'); return; }
+  $('pageTitle').textContent = cur.title || cur.url;
+  $('frame').hidden = true; $('frame').removeAttribute('src');
+  show('page');
+}
+function navigate(input){
+  const url = normalize(input); if(!url) return;
+  if(shieldBlocks(url)){ alert(t().blocked); return; }
+  let title = url; try{ title = new URL(url).hostname; }catch(e){}
+  tabs[active] = {title, url};
+  history = [{title, url, at: Date.now()}].concat(history.filter(h => h.url !== url)).slice(0, 100);
+  saveAll(); renderTabs(); openTab();
+}
+function renderLibrary(){
+  const fill = (el, items) => {
+    el.innerHTML = '';
+    if(!items.length){ el.innerHTML = '<p class="small">' + t().empty + '</p>'; return; }
+    items.forEach(it => {
+      const b = document.createElement('button'); b.textContent = it.title + ' — ' + it.url;
+      b.onclick = () => navigate(it.url); el.appendChild(b);
+    });
+  };
+  fill($('bookmarks'), bookmarks); fill($('history'), history);
+}
+function applyLang(){
+  const s = t();
+  document.documentElement.lang = lang; document.documentElement.dir = s.dir;
+  $('tagline').textContent = s.tag; $('goBtn').textContent = s.go; $('addr').placeholder = s.addr;
+  $('honestTitle').textContent = s.honest; $('honestText').textContent = s.honestT;
+  $('installTitle').textContent = s.install; $('installText').textContent = s.installT;
+  $('openExternal').textContent = s.open; $('tryEmbed').textContent = s.embed; $('pageNote').textContent = s.pageNote;
+  $('bmTitle').textContent = s.bm; $('histTitle').textContent = s.hist; $('clearHist').textContent = s.clear;
+  $('shieldText').textContent = s.shield; $('shieldOnLabel').textContent = s.shieldOn; $('shieldSave').textContent = s.save;
+  $('speedTitle').textContent = s.speed; $('speedText').textContent = s.speedT; $('speedBtn').textContent = s.start;
+  $('aiTitle').textContent = s.ai; $('aiText').textContent = s.aiT; $('aiSend').textContent = s.send;
+  $('setTitle').textContent = s.set; $('langLabel').textContent = s.lang; $('engineLabel').textContent = s.engine;
+  $('darkLabel').textContent = s.dark; $('clearData').textContent = s.clearData;
+  $('aboutTitle').textContent = s.about; $('aboutText').textContent = s.aboutT;
+  $('lang').value = lang;
+  const nav = $('nav'); nav.innerHTML = '';
+  [['home',s.home],['library',s.lib],['tools',s.tools],['settings',s.set]].forEach(([v,label]) => {
+    const b = document.createElement('button'); b.dataset.v = v; b.textContent = label;
+    b.onclick = () => show(v); nav.appendChild(b);
+  });
+  show(view);
+}
+$('shortcuts').innerHTML = '';
+SHORTCUTS.forEach(([name, url]) => {
+  const b = document.createElement('button'); b.textContent = name; b.onclick = () => navigate(url);
+  $('shortcuts').appendChild(b);
+});
+$('goForm').onsubmit = e => { e.preventDefault(); navigate($('addr').value); };
+$('newTab').onclick = () => { tabs.push({title:'SF Surf', url:''}); active = tabs.length - 1; saveAll(); renderTabs(); show('home'); $('addr').focus(); };
+$('star').onclick = () => {
+  const cur = tabs[active]; if(!cur || !cur.url) return;
+  if(bookmarks.some(b => b.url === cur.url)) bookmarks = bookmarks.filter(b => b.url !== cur.url);
+  else bookmarks.unshift({title: cur.title, url: cur.url});
+  saveAll(); renderTabs();
+};
+$('openExternal').onclick = () => { const cur = tabs[active]; if(cur && cur.url) window.open(cur.url, '_blank', 'noopener'); };
+$('tryEmbed').onclick = () => { const cur = tabs[active]; if(cur && cur.url){ $('frame').src = cur.url; $('frame').hidden = false; } };
+$('clearHist').onclick = () => { history = []; saveAll(); renderLibrary(); };
+$('shieldOn').checked = !!store.get('shield', false);
+$('shieldSave').onclick = async () => {
+  const pin = $('shieldPin').value.trim();
+  const want = $('shieldOn').checked;
+  const savedHash = store.get('shieldPinHash', '');
+  const hash = async s => { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sfsurf:'+s)); return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2,'0')).join(''); };
+  if(savedHash && !want){
+    if(await hash(pin) !== savedHash){ $('shieldMsg').textContent = t().fail + 'PIN'; $('shieldOn').checked = true; return; }
+  }
+  if(want && pin) store.set('shieldPinHash', await hash(pin));
+  store.set('shield', want); $('shieldPin').value = ''; $('shieldMsg').textContent = t().saved;
+};
+$('speedBtn').onclick = async () => {
+  $('speedOut').textContent = t().measuring;
+  try{
+    const t0 = performance.now();
+    await fetch('https://speed.cloudflare.com/__down?bytes=1000', {cache:'no-store'});
+    const ping = Math.round(performance.now() - t0);
+    const bytes = 5000000; const t1 = performance.now();
+    const res = await fetch('https://speed.cloudflare.com/__down?bytes=' + bytes, {cache:'no-store'});
+    await res.arrayBuffer();
+    const secs = (performance.now() - t1) / 1000;
+    const mbps = (bytes * 8 / secs / 1e6).toFixed(1);
+    $('speedOut').textContent = 'Ping ' + ping + ' ms · ↓ ' + mbps + ' Mbps · ' + t().done;
+  }catch(e){ $('speedOut').textContent = t().fail + e.message; }
+};
+$('fastBtn').onclick = () => window.open('https://fast.com', '_blank', 'noopener');
+$('aiSend').onclick = async () => {
+  const provider = $('aiProvider').value, key = $('aiKey').value.trim(), prompt = $('aiPrompt').value.trim();
+  if(!key || !prompt){ $('aiOut').textContent = t().empty; return; }
+  $('aiOut').textContent = t().measuring;
+  try{
+    let text = '';
+    if(provider === 'gemini'){
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body: JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      const j = await r.json(); if(!r.ok) throw new Error('HTTP ' + r.status);
+      text = j.candidates[0].content.parts.map(p => p.text || '').join('');
+    } else if(provider === 'openai'){
+      const r = await fetch('https://api.openai.com/v1/chat/completions', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + key}, body: JSON.stringify({model:'gpt-5.4-mini', messages:[{role:'user', content:prompt}]})});
+      const j = await r.json(); if(!r.ok) throw new Error('HTTP ' + r.status);
+      text = j.choices[0].message.content;
+    } else {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}, body: JSON.stringify({model:'claude-sonnet-5-5', max_tokens:1024, messages:[{role:'user', content:prompt}]})});
+      const j = await r.json(); if(!r.ok) throw new Error('HTTP ' + r.status);
+      text = j.content.map(c => c.text || '').join('');
+    }
+    $('aiOut').textContent = text;
+  }catch(e){ $('aiOut').textContent = t().fail + e.message + ' (CORS?)'; }
+};
+$('lang').onchange = () => { lang = $('lang').value; store.set('lang', lang); applyLang(); };
+$('engine').value = store.get('engine', 'ddg');
+$('engine').onchange = () => store.set('engine', $('engine').value);
+$('dark').checked = !!store.get('dark', false);
+document.body.classList.toggle('dark', $('dark').checked);
+$('dark').onchange = () => { store.set('dark', $('dark').checked); document.body.classList.toggle('dark', $('dark').checked); };
+$('clearData').onclick = () => { Object.keys(localStorage).filter(k => k.startsWith('sfsurf.')).forEach(k => localStorage.removeItem(k)); location.reload(); };
+renderTabs(); applyLang(); openTab();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
