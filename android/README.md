@@ -1,5 +1,7 @@
 # SF Surf for Android — prototype (0.1.1)
 
+<p align="center"><a href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk"><img src="../assets/platforms/sf-surf-android.svg" alt="SF Surf for Android — prototype 0.1.1, APK 0.1.0 to test now (illustration, not a screenshot)" width="520"></a></p>
+
 Authorized by Fouad on 2026-12-25 ("أيا ديري… ابداي"). iOS later.
 Separate folder: Windows/WebView2 app and the GitHub release workflow are untouched.
 

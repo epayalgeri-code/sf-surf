@@ -13,6 +13,20 @@ browsers, without ads, tracking, or selling user data — ever.
 متصفح ويندوز مجاني وغير ربحي، مبني بـ Rust، بهوية بيضاء وخضراء وحمراء.
 الهدف: أخف وأأمن من المتصفحات الكبيرة، بلا إعلانات، بلا تتبّع، وبلا بيع لبيانات المستخدمين — أبداً.
 
+## Platforms / المنصات
+
+<p align="center">
+  <a href="https://apps.microsoft.com/detail/9PDLX70G5S5Z"><img src="assets/platforms/sf-surf-windows.svg" alt="SF Surf for Windows — get it on Microsoft Store (illustration, not a screenshot)" width="32%"></a>
+  <a href="https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk"><img src="assets/platforms/sf-surf-android.svg" alt="SF Surf for Android — prototype 0.1.1, APK 0.1.0 to test now (illustration, not a screenshot)" width="32%"></a>
+  <img src="assets/platforms/sf-surf-ios.svg" alt="SF Surf for iOS — coming later, not available yet (illustration, not a screenshot)" width="32%">
+</p>
+
+- **Windows:** [Get SF Surf on Microsoft Store](https://apps.microsoft.com/detail/9PDLX70G5S5Z) — Store installs are signed by Microsoft. The GitHub build below remains unsigned.
+- **Android:** prototype **0.1.1** (source in [`android/`](android/README.md)); the APK you can test now is **0.1.0**: [download SF-Surf-Android-0.1.0.apk](https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/SF-Surf-Android-0.1.0.apk). The 0.1.1 APK upload is still pending; 0.1.0 has no updater, so 0.1.1 will need one manual install over it.
+- **iOS:** coming later — **not available yet**. The card above is an empty placeholder, with no download link.
+
+الصور رسوم توضيحية، ماشي لقطات شاشة. ويندوز متوفر في Microsoft Store، أندرويد نسخة تجريبية للتجربة، وiOS جاية من بعد وما زال ما كانش.
+
 ## Features today / المزايا الحالية
 
 - **Lightness measured + tab sleeping — الخفة المقاسة ونوم التبويبات**

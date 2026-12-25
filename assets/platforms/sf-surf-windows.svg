@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-label="SF Surf for Windows — illustration, not a screenshot">
+<title>SF Surf for Windows (illustration / mockup — not a screenshot)</title>
+<rect x="6" y="6" width="888" height="548" rx="36" fill="#ffffff" stroke="#00a667" stroke-width="5"/>
+<ellipse cx="150" cy="600" rx="350" ry="180" fill="#e1f5ec"/>
+<ellipse cx="820" cy="610" rx="320" ry="190" fill="#fde8ee"/>
+<text x="60" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#00a667">S</text>
+<text x="118" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#da1946">F</text>
+<text x="205" y="112" font-family="DejaVu Sans, Arial, sans-serif" font-size="54" font-weight="bold" fill="#17202a">SF Surf</text>
+<rect x="560" y="150" width="280" height="190" rx="18" fill="#fff" stroke="#17202a" stroke-width="6"/>
+<rect x="560" y="150" width="280" height="42" fill="#f0f7f3"/>
+<circle cx="587" cy="171" r="9" fill="#da1946"/><circle cx="617" cy="171" r="9" fill="#f0b428"/><circle cx="647" cy="171" r="9" fill="#00a667"/>
+<rect x="578" y="208" width="244" height="32" rx="14" fill="#f0f7f3"/>
+<text x="592" y="230" font-size="19" fill="#6e7882">Search or enter address</text>
+<text x="700" y="300" font-size="40" font-weight="bold" fill="#17202a" text-anchor="middle">SF Surf</text>
+<rect x="685" y="340" width="30" height="32" fill="#17202a"/><rect x="640" y="372" width="120" height="10" fill="#17202a"/>
+<text x="60" y="222" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="bold" fill="#17202a">SF Surf for Windows</text>
+<text x="60" y="276" font-family="Noto Kufi Arabic, Arial, sans-serif" font-size="38" font-weight="bold" fill="#00a667">نسخة ويندوز</text>
+<text x="60" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="bold" fill="#17202a">Available on Microsoft Store</text>
+<text x="60" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" fill="#6e7882">Store installs signed by Microsoft</text>
+<rect x="60" y="400" width="431" height="62" rx="30" fill="#00a667"/>
+<text x="88" y="441" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="bold" fill="#ffffff">Get it on Microsoft Store</text>
+<text x="60" y="512" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Illustration / mockup — not a screenshot</text>
+<text x="60" y="538" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Developed by Fouad, from Algeria · Non-profit</text>
+</svg>

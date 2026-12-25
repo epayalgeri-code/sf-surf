@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-label="SF Surf for iOS — illustration, not a screenshot">
+<title>SF Surf for iOS (illustration / mockup — not a screenshot)</title>
+<rect x="6" y="6" width="888" height="548" rx="36" fill="#ffffff" stroke="#6e7882" stroke-width="5"/>
+<ellipse cx="150" cy="600" rx="350" ry="180" fill="#e1f5ec"/>
+<ellipse cx="820" cy="610" rx="320" ry="190" fill="#fde8ee"/>
+<text x="60" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#00a667">S</text>
+<text x="118" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#da1946">F</text>
+<text x="205" y="112" font-family="DejaVu Sans, Arial, sans-serif" font-size="54" font-weight="bold" fill="#17202a">SF Surf</text>
+<rect x="640" y="120" width="160" height="310" rx="34" fill="#fff" stroke="#6e7882" stroke-width="5" stroke-dasharray="18 14"/>
+<text x="720" y="315" font-size="90" font-weight="bold" fill="#6e7882" text-anchor="middle">?</text>
+<text x="720" y="362" font-size="19" fill="#6e7882" text-anchor="middle">empty for now</text>
+<text x="60" y="222" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="bold" fill="#17202a">SF Surf for iOS</text>
+<text x="60" y="276" font-family="Noto Kufi Arabic, Arial, sans-serif" font-size="38" font-weight="bold" fill="#6e7882">نسخة آيفون</text>
+<text x="60" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="bold" fill="#17202a">Coming later</text>
+<text x="60" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" fill="#6e7882">Not available yet — ما زال ما كانش</text>
+<rect x="60" y="400" width="221" height="62" rx="30" fill="#6e7882"/>
+<text x="88" y="441" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="bold" fill="#ffffff">Coming soon</text>
+<text x="60" y="512" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Illustration / mockup — not a screenshot</text>
+<text x="60" y="538" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Developed by Fouad, from Algeria · Non-profit</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-label="SF Surf for Android — illustration, not a screenshot">
+<title>SF Surf for Android (illustration / mockup — not a screenshot)</title>
+<rect x="6" y="6" width="888" height="548" rx="36" fill="#ffffff" stroke="#00a667" stroke-width="5"/>
+<ellipse cx="150" cy="600" rx="350" ry="180" fill="#e1f5ec"/>
+<ellipse cx="820" cy="610" rx="320" ry="190" fill="#fde8ee"/>
+<text x="60" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#00a667">S</text>
+<text x="118" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="bold" fill="#da1946">F</text>
+<text x="205" y="112" font-family="DejaVu Sans, Arial, sans-serif" font-size="54" font-weight="bold" fill="#17202a">SF Surf</text>
+<rect x="640" y="120" width="160" height="310" rx="34" fill="#fff" stroke="#17202a" stroke-width="7"/>
+<rect x="656" y="142" width="60" height="30" rx="12" fill="#e1f5ec"/><rect x="724" y="142" width="46" height="30" rx="12" fill="#f0f7f3"/>
+<text x="668" y="164" font-size="17" fill="#17202a">Tab</text><text x="738" y="165" font-size="19" font-weight="bold" fill="#00a667">+</text>
+<rect x="656" y="184" width="128" height="34" rx="15" fill="#f0f7f3"/><text x="668" y="207" font-size="18" fill="#6e7882">Search…</text>
+<text x="678" y="300" font-size="64" font-weight="bold" fill="#00a667">S</text><text x="720" y="300" font-size="64" font-weight="bold" fill="#da1946">F</text>
+<text x="720" y="342" font-size="24" font-weight="bold" fill="#17202a" text-anchor="middle">SF Surf</text>
+<ellipse cx="720" cy="405" rx="14" ry="7" fill="#6e7882"/>
+<text x="60" y="222" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="bold" fill="#17202a">SF Surf for Android</text>
+<text x="60" y="276" font-family="Noto Kufi Arabic, Arial, sans-serif" font-size="38" font-weight="bold" fill="#00a667">نسخة أندرويد</text>
+<text x="60" y="332" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="bold" fill="#17202a">Prototype 0.1.1</text>
+<text x="60" y="370" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" fill="#6e7882">APK 0.1.0 to test now · 7 languages</text>
+<rect x="60" y="400" width="356" height="62" rx="30" fill="#00a667"/>
+<text x="88" y="441" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="bold" fill="#ffffff">Download Android APK</text>
+<text x="60" y="512" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Illustration / mockup — not a screenshot</text>
+<text x="60" y="538" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#6e7882">Developed by Fouad, from Algeria · Non-profit</text>
+</svg>
