@@ -83,6 +83,7 @@ html.dark .grp{color:#4ade9e}html.dark #menu{scrollbar-color:#2a4436 transparent
 <div class="sep"></div>
 <button class="pb" id="shotb"><span class="ic" data-icon="shot" data-size="20"></span><span class="tx"><b data-k="shot">سكرين شوت</b><small data-k="shotD">الجزء المرئي · PNG في الصور</small></span><span style="font-size:11px;color:#8aa">Ctrl+Shift+S</span></button>
 <button class="pb" id="shotcopyb"><span class="ic" data-icon="clip" data-size="20"></span><span class="tx"><b data-k="shotCopy">نسخ السكرين شوت</b><small data-k="shotCopyD">ينسخ الصورة للحافظة</small></span><span class="ar">‹</span></button>
+<button class="pb" data-p="spd"><span class="ic" data-icon="gauge" data-size="20"></span><span class="tx"><b data-k="spd">تجربة السرعة</b><small data-k="spdD">تنزيل · رفع · بينغ</small></span><span class="ar">‹</span></button>
 <button class="pb" id="pip"><span class="ic" data-icon="pip" data-size="20"></span><span class="tx"><b data-k="pip">فيديو عائم PiP</b><small data-k="pipD">الفيديو المشغّل يولي نافذة جانبية عائمة</small></span><span class="ar">‹</span></button>
 <div class="sep"></div>
 <button class="pb alt" data-p="sec"><span class="ic" data-icon="shield" data-size="20"></span><span class="tx"><b data-k="sec">الأمان</b><small data-k="secD">الجلسات والخزنة المشفرة</small></span><span class="ar">‹</span></button>
@@ -116,7 +117,7 @@ let tabCount=0,VERSION='0.1.0';
 function setVersion(v){VERSION=v;const e=document.getElementById('curv');if(e)e.textContent=v}
 function setTabs(n){tabCount=n;const lc=document.getElementById('lc');if(lc)lc.textContent=n}
 // تنظيم القائمة (0.1.26): مجموعات + تمرير داخل القائمة، عائمة فوق الصفحة.
-(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['trb','ext','findb','zoomb','shotb','shotcopyb','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
+(function(){const G=[['grpBrowse',['privb','prof','fav','hist','dl']],['grpTools',['trb','ext','findb','zoomb','shotb','shotcopyb','spd','pip']],['grpSec',['sec','perm','vpn','ad']],['grpApp',['nightb','lite','bot','open','upd','lang']]];
 const ttl=menu.querySelector('.ttl');menu.querySelectorAll('.sep').forEach(e=>e.remove());
 for(const [k,ids] of G){const h=document.createElement('div');h.className='grp';h.dataset.k=k;h.textContent=k;menu.append(h);
 for(const id of ids){const el=document.getElementById(id)||menu.querySelector('[data-p="'+id+'"]');if(el)menu.append(el)}}
@@ -204,6 +205,14 @@ get tr(){return `<h2>${sfIcon('tr',24)} ${T.trH}</h2><p style="line-height:1.7">
 <button class="chip" id="trStopB">${sfIcon('x',15)} ${T.trStop}</button></div>
 <p id="trMsg" style="line-height:1.7"></p>
 <b>${T.trResult}</b><div id="trOut" style="white-space:pre-wrap;line-height:1.8;margin-top:6px"></div></div>`},
+get spd(){return `<h2>${sfIcon('gauge',24)} ${T.spdH}</h2><p style="line-height:1.7">${T.spdNote}</p>
+<div class="grid" style="text-align:center">
+<div class="card"><small>${T.spdPing}</small><div id="spPing" style="font-size:26px;font-weight:800">—</div><small>ms</small></div>
+<div class="card"><small>${T.spdDown}</small><div id="spDown" style="font-size:26px;font-weight:800">—</div><small>Mbps</small></div>
+<div class="card"><small>${T.spdUp}</small><div id="spUp" style="font-size:26px;font-weight:800">—</div><small>Mbps</small></div></div>
+<p id="spMsg" role="status" aria-live="polite" style="font-weight:700"></p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="big" id="spGo">${sfIcon('gauge',16)} ${T.spdGo}</button>
+<button class="chip" id="spFast">${T.spdFast}</button></div>`},
 get ext(){return `<h2>${sfIcon('puzzle',24)} ${T.extH}</h2><p style="line-height:1.7">${T.extNote}</p><div id="extlist"></div>`}};
 const DONATE_URL='https://buy.stripe.com/7sY14pfrBbzf70A2ALgnK00'; // Fouad's Stripe donation link: donor chooses amount, one-time, no subscription/perks; IBAN never shown.
 const MODS=[['modAd',35,1],['modBot',60,0],['modVault',12,1],['modFocus',8,0],['modTrans',45,0],['modStudio',80,0]];let modState=MODS.map(m=>!!m[2]);let curPanel=null,chatHTML='',askVal='';
@@ -262,6 +271,20 @@ if(p=='open'){const cb=document.getElementById('coffee');
 if(!DONATE_URL){cb.disabled=true;cb.style.opacity='.55';cb.style.cursor='default';
 document.getElementById('coffeemsg').innerHTML=sfIcon('coffee',15)+' '+T.coffeeSoon}
 else cb.onclick=()=>send('open|'+DONATE_URL)}
+if(p=='spd'){const msg=document.getElementById('spMsg'),go=document.getElementById('spGo');
+document.getElementById('spFast').onclick=()=>{send('open|https://fast.com');send('popclose')};
+go.onclick=async()=>{go.disabled=true;msg.textContent=T.spdTesting;
+const set=(id,v)=>document.getElementById(id).textContent=v;
+try{const pings=[];for(let i=0;i<5;i++){const t0=performance.now();
+await fetch('https://speed.cloudflare.com/__down?bytes=0&r='+Math.random(),{cache:'no-store'});
+pings.push(performance.now()-t0)}pings.sort((a,b)=>a-b);set('spPing',Math.round(pings[2]));
+let t0=performance.now(),bytes=0;const res=await fetch('https://speed.cloudflare.com/__down?bytes=25000000&r='+Math.random(),{cache:'no-store'});
+const rd=res.body.getReader();while(true){const {done,value}=await rd.read();if(done)break;bytes+=value.length;
+set('spDown',(bytes*8/((performance.now()-t0)/1000)/1e6).toFixed(1))}
+const payload=new Uint8Array(5000000);t0=performance.now();
+await fetch('https://speed.cloudflare.com/__up',{method:'POST',body:payload,cache:'no-store'});
+set('spUp',(payload.length*8/((performance.now()-t0)/1000)/1e6).toFixed(1));msg.textContent=''}
+catch(e){msg.textContent=T.spdFail}go.disabled=false}}
 if(p=='bot'){const ch=document.getElementById('chat');if(chatHTML)ch.innerHTML=chatHTML;initBot();const a=document.getElementById('ask');if(askVal)a.value=askVal}
 if(p=='tr'){initTr(true)}}
 let HIST=[];
