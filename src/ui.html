@@ -128,6 +128,7 @@ document.getElementById('dlshowb').onclick=()=>send('dlshow');
 document.getElementById('dlopenb').onclick=()=>send('dlfile');
 document.getElementById('dlx').onclick=()=>document.getElementById('dltoast').style.display='none';
 function renderLast(){if(lastState)render(lastState)}
+function safeBlocked(timeUp){dlState=null;dlShow(timeUp?T.safeTimeUp:T.safeBlocked,false,'shield');dlTimer=setTimeout(()=>document.getElementById('dltoast').style.display='none',6000)}
 function favMsg(code){dlState=null;dlShow(T[code]||code,false,'star');dlTimer=setTimeout(()=>document.getElementById('dltoast').style.display='none',5000)}
 // بحث في الصفحة + تكبير (0.1.24): شريط عائم فوق الشريط العلوي،
 // ما يدفعش الصفحة. البحث يتنفذ محلياً في التبويب النشط.

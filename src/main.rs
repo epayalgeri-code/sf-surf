@@ -4,7 +4,7 @@ use tao::{dpi::{LogicalPosition, LogicalSize, PhysicalPosition}, event::{Event, 
 use wry::{NewWindowResponse, PageLoadEvent, ProxyConfig, ProxyEndpoint, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool), ApiDone(String) }
+enum Ev { Cmd(String), Open(u32, String), Title(u32, String), Load(u32, bool, String), Page(String), DlStart(String), DlDone(String, bool), Blocked, UpdProgress(u32), UpdDone(Result<std::path::PathBuf, String>), Perm(u64, String, String), PermSaved, Slept(u32, bool), NavErr(u32, i32), FindRes(String), Shot(String, bool, bool), ApiDone(String), SafeBlocked(bool) }
 struct Tab { id: u32, view: WebView, title: String, loading: bool, home: bool, settings: bool, panel: String, last: std::time::Instant, sleeping: bool, mem_low: bool, zoom: f64, err_url: String, private: bool, profile: String, shown: bool }
 const PANELS: &[&str] = &["sec","perm","vpn","lite","bot","open","upd","ad","hist","dl","lang","look","fav","prof","ext","tr"];
 
@@ -983,11 +983,76 @@ document.getElementById('retry').onclick=()=>ipc.postMessage('errretry');
 document.getElementById('home').onclick=()=>ipc.postMessage('errhome');
 if(window.__lang)setLangBase(window.__lang);applyLang();
 </script>"##;
-fn attach_nav(view: &WebView, proxy: &EventLoopProxy<Ev>, id: u32) {
-    use webview2_com::NavigationCompletedEventHandler;
+
+// ---- Safe Shield (0.1.42) حماية الأطفال: شريحة أولى صادقة ----
+// PIN محلي (رادع، ماشي تشفير)، قائمة سماح صارمة اختيارية، حجب فئات
+// بقائمة محلية صغيرة + كلمات في النطاق، بحث آمن، حد زمني محفوظ.
+// ماشي 100%: القوائم المحلية ما تعرفش كل موقع، والطفل يقدر يستعمل
+// متصفح آخر — الحماية الكاملة تحتاج DNS عائلي/رقابة نظام أيضاً.
+#[derive(Clone, Default)]
+struct SafeState { on: bool, pin_hash: String, salt: String, mins: u64, deadline: u64, allow: Vec<String> }
+type SharedSafe = std::sync::Arc<std::sync::Mutex<SafeState>>;
+fn pin_hash(salt: &str, pin: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for _ in 0..100_000 { for b in salt.bytes().chain(pin.bytes()) { h ^= b as u64; h = h.wrapping_mul(0x100000001b3); } }
+    format!("{h:016x}")
+}
+const SAFE_BLOCK_HOSTS: &[&str] = &["pornhub.com","xvideos.com","xnxx.com","xhamster.com","redtube.com","youporn.com","onlyfans.com","chaturbate.com","livejasmin.com","brazzers.com","bet365.com","pokerstars.com","888casino.com","stake.com","1xbet.com"];
+fn safe_blocked(st: &SafeState, url: &str) -> Option<bool> {
+    if !st.on || !url.starts_with("http") { return None; }
+    if st.deadline > 0 && now_secs() >= st.deadline { return Some(true); }
+    let h = host_of(url);
+    let search = h.starts_with("www.google.") || h == "www.bing.com" || h == "duckduckgo.com" || h.ends_with(".duckduckgo.com");
+    if !st.allow.is_empty() {
+        let ok = search || st.allow.iter().any(|a| h == *a || h.ends_with(&format!(".{a}")));
+        return if ok { None } else { Some(false) };
+    }
+    if SAFE_BLOCK_HOSTS.iter().any(|a| h == *a || h.ends_with(&format!(".{a}"))) { return Some(false); }
+    let seg = h.split(['.','-','_']).any(|s| ["porn","xxx","sex","adult","casino","betting","poker","escort","hentai"].contains(&s));
+    if seg { return Some(false); }
+    None
+}
+fn safe_search_url(url: &str) -> Option<String> {
+    let h = host_of(url);
+    if h.starts_with("www.google.") && url.contains("/search") && !url.contains("safe=active") {
+        return Some(format!("{url}{}safe=active", if url.contains('?') { "&" } else { "?" }));
+    }
+    if h == "www.bing.com" && url.contains("/search") && !url.contains("adlt=strict") {
+        return Some(format!("{url}{}adlt=strict", if url.contains('?') { "&" } else { "?" }));
+    }
+    if (h == "duckduckgo.com" || h.ends_with(".duckduckgo.com")) && url.contains("q=") && !url.contains("kp=1") {
+        return Some(format!("{url}{}kp=1", if url.contains('?') { "&" } else { "?" }));
+    }
+    None
+}
+fn safe_save(st: &SafeState, file: &std::path::Path) {
+    let _ = std::fs::write(file, format!("{}|{}|{}|{}|{}|{}", st.on as u8, st.salt, st.pin_hash, st.mins, st.deadline, st.allow.join(",")));
+}
+fn safe_js(st: &SafeState) -> String {
+    let rem = if st.on && st.deadline > 0 { st.deadline.saturating_sub(now_secs()) / 60 } else { 0 };
+    format!("setSafe({},{},{},{})", st.on, st.mins, json!(st.allow.join(", ")), rem)
+}
+
+fn attach_nav(view: &WebView, proxy: &EventLoopProxy<Ev>, id: u32, safe: SharedSafe) {
+    use webview2_com::{NavigationCompletedEventHandler, NavigationStartingEventHandler};
     use wry::WebViewExtWindows;
-    let wv = view.webview(); let p = proxy.clone();
+    let wv = view.webview(); let p = proxy.clone(); let p2 = proxy.clone(); let wv2 = wv.clone();
     unsafe {
+        let mut token0 = Default::default();
+        let _ = wv.add_NavigationStarting(&NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let uri = { let mut u = windows_core::PWSTR::null(); if args.Uri(&mut u).is_err() { return Ok(()); } webview2_com::take_pwstr(u) };
+            let (blocked, rewrite) = { let st = safe.lock().unwrap();
+                (safe_blocked(&st, &uri), if st.on { safe_search_url(&uri) } else { None }) };
+            if let Some(time_up) = blocked {
+                let _ = args.SetCancel(true);
+                let _ = p2.send_event(Ev::SafeBlocked(time_up));
+            } else if let Some(u) = rewrite {
+                let _ = args.SetCancel(true);
+                let _ = wv2.Navigate(&windows_core::HSTRING::from(u));
+            }
+            Ok(())
+        })), &mut token0);
         let mut token = Default::default();
         let _ = wv.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
@@ -1002,7 +1067,7 @@ fn attach_nav(view: &WebView, proxy: &EventLoopProxy<Ev>, id: u32) {
         })), &mut token);
     }
 }
-fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm, vpn: &VpnCfg, private: bool, profile: &str) -> Option<Tab> {
+fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &str, y: f64, lang: &str, ad: SharedAd, dark: bool, perm: SharedPerm, vpn: &VpnCfg, private: bool, profile: &str, safe: SharedSafe) -> Option<Tab> {
     let (a, b, c, d, e, f) = (p.clone(), p.clone(), p.clone(), p.clone(), p.clone(), p.clone());
     // NE JAMAIS verrouiller deux fois dans la même expression : les gardes
     // temporaires vivent jusqu'à la fin de l'instruction, le second lock()
@@ -1047,7 +1112,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
         });
     let builder = if is_settings { builder.with_html(settings_html()) }
         else if url.is_empty() { builder.with_html(html(if private { PRIV } else { HOME })) } else { builder.with_url(url) };
-    let view = builder.build_as_child(w).ok()?; if !is_settings { attach_adblock(&view, p, ad, isolated); } attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id); } apply_color_scheme(&view, dark);
+    let view = builder.build_as_child(w).ok()?; if !is_settings { attach_adblock(&view, p, ad, isolated); } attach_shot_key(&view, p); if !is_settings { attach_permissions(&view, p, perm, isolated); attach_nav(&view, p, id, safe); } apply_color_scheme(&view, dark);
     Some(Tab { id, view, title: if is_settings { "SF Surf".into() } else if private && url.is_empty() { priv_title(lang).into() } else if url.is_empty() { home_title(lang).into() } else { newtab_title(lang).into() }, loading: false, home: url.is_empty(), settings: is_settings, panel: panel.into(), last: std::time::Instant::now(), sleeping: false, mem_low: false, zoom: 1.0, err_url: String::new(), private, profile: profile.into(), shown: false })
 }
 
@@ -1692,6 +1757,15 @@ fn main() {
     let mut profiles: Vec<(String, String)> = std::fs::read_to_string(&prof_file).unwrap_or_default().lines()
         .filter_map(|l| l.split_once('|').map(|(i, n)| (i.to_string(), n.to_string())))
         .filter(|(i, n)| !i.is_empty() && !n.is_empty()).take(12).collect();
+    let safe_file = dir.join("safeshield.txt");
+    let safe: SharedSafe = std::sync::Arc::new(std::sync::Mutex::new({
+        let raw = std::fs::read_to_string(&safe_file).unwrap_or_default();
+        let f: Vec<&str> = raw.trim().split('|').collect();
+        if f.len() >= 6 { SafeState { on: f[0] == "1", salt: f[1].into(), pin_hash: f[2].into(),
+            mins: f[3].parse().unwrap_or(0), deadline: f[4].parse().unwrap_or(0),
+            allow: f[5].split(',').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect() } }
+        else { SafeState::default() }
+    }));
     let hist_file = dir.join("history.json");
     let api_file = dir.join("assistant.json");
     let _ = std::fs::create_dir_all(&dir);
@@ -1858,6 +1932,8 @@ fn main() {
                 let n: i64 = r.trim().parse().unwrap_or(0);
                 let _ = ui.evaluate_script(&format!("findCount({n})"));
                 return; }
+            Event::UserEvent(Ev::SafeBlocked(time_up)) => {
+                let _ = ui.evaluate_script(&format!("safeBlocked({time_up})")); return; }
             Event::UserEvent(Ev::Blocked) => { let js = { let st = ad.lock().unwrap(); ad_stats_js(&st) };
                 panel_js(&tabs, &popup, &js); return; }
             Event::UserEvent(Ev::Shot(path, ok, copy)) => {
@@ -2254,6 +2330,35 @@ fn main() {
                         let provider = api_cfg.get("active").and_then(|x| x.as_str()).unwrap_or("anthropic").to_string();
                         api_spawn(&p, api_cfg.clone(), provider, id, false,
                             v.get("messages").cloned().unwrap_or(json!([]))); }
+                    "safeget" => { let js = { let st = safe.lock().unwrap(); safe_js(&st) };
+                        panel_js(&tabs, &popup, &js); }
+                    "safeset" => { // safeset|pin|mins|allowlist
+                        let mut it = arg.splitn(3, '|');
+                        let pin = it.next().unwrap_or("").trim().to_string();
+                        let mins: u64 = it.next().unwrap_or("0").trim().parse().unwrap_or(0);
+                        let allow: Vec<String> = it.next().unwrap_or("").split(',')
+                            .map(|s| host_of(&format!("https://{}", s.trim()))).filter(|s| s.contains('.')).take(50).collect();
+                        let mut st = safe.lock().unwrap();
+                        if pin.len() < 4 || pin.len() > 12 || !pin.chars().all(|c| c.is_ascii_digit()) {
+                            panel_js(&tabs, &popup, "safeMsg('safeBadPin')");
+                        } else if st.on && pin_hash(&st.salt, &pin) != st.pin_hash {
+                            panel_js(&tabs, &popup, "safeMsg('safeBadPin')");
+                        } else {
+                            if !st.on { st.salt = format!("{:x}", now_secs() ^ (std::process::id() as u64) << 17);
+                                st.pin_hash = pin_hash(&st.salt, &pin); }
+                            st.on = true; st.mins = mins.min(24 * 60); st.allow = allow;
+                            st.deadline = if st.mins > 0 { now_secs() + st.mins * 60 } else { 0 };
+                            safe_save(&st, &safe_file);
+                            let js = safe_js(&st);
+                            panel_js(&tabs, &popup, &format!("{js};safeMsg('safeSaved')"));
+                        } }
+                    "safeoff" => { let pin = arg.trim();
+                        let mut st = safe.lock().unwrap();
+                        if st.on && pin_hash(&st.salt, pin) != st.pin_hash {
+                            panel_js(&tabs, &popup, "safeMsg('safeBadPin')");
+                        } else { st.on = false; st.deadline = 0; safe_save(&st, &safe_file);
+                            let js = safe_js(&st);
+                            panel_js(&tabs, &popup, &format!("{js};safeMsg('safeSaved')")); } }
                     "profget" => { panel_js(&tabs, &popup, &prof_js(&profiles, &cur_prof)); }
                     "profnew" => { let name: String = arg.trim().replace('|', " ").chars().take(32).collect::<String>().trim().to_string();
                         if !name.is_empty() && profiles.len() < 12 {
@@ -2459,7 +2564,7 @@ fn main() {
             let mut opens = vec![u];
             if restoring { opens.extend(restore_urls.drain(..)); }
             let first_new = tabs.len();
-            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark, perm.clone(), &active_vpn, open_priv && !restoring, if restoring { "" } else { &open_prof }) {
+            for u in opens { if let Some(t) = tab(&w, &mut ctx, &p, next, &u, 92.0, &lang, ad.clone(), dark, perm.clone(), &active_vpn, open_priv && !restoring, if restoring { "" } else { &open_prof }, safe.clone()) {
                 if !t.settings { last_web = next; } tabs.push(t); active = next; next += 1; } }
             if restoring { restoring = false;
                 if let Some(t) = tabs.get(first_new + restore_active).or_else(|| tabs.last()) { active = t.id; last_web = active; } }
