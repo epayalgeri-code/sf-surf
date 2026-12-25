@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SF Surf</string>
+    <string name="hint">Search or enter address</string>
+    <string name="new_tab">New tab</string>
+    <string name="close_tab">Close tab</string>
+    <string name="reload">Reload</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="menu">Menu</string>
+    <string name="home">Home</string>
+    <string name="adblock_on">Ad &amp; tracker blocking: ON</string>
+    <string name="adblock_off">Ad &amp; tracker blocking: OFF</string>
+    <string name="language">Language</string>
+    <string name="about">About SF Surf</string>
+    <string name="share">Share page</string>
+    <string name="copy_link">Copy link</string>
+    <string name="copied">Link copied</string>
+    <string name="blocked_count">Blocked ads/trackers: %1$d</string>
+    <string name="ssl_error">Secure connection failed. Page not loaded.</string>
+    <string name="download_started">Download started</string>
+    <string name="about_text">SF Surf for Android — first prototype.\nLight, fast, safer. Non-profit: no ads, no tracking, no data selling.\nBuilt by Fouad, an Algerian developer.\nEngine: Android WebView (honest limit: ad blocking is host-based, not 100%).</string>
+    <string name="search_hint">Search the web</string>
+    <string name="welcome">Welcome to SF Surf</string>
+    <string name="welcome_sub">Light · Fast · Safer — no ads, no tracking</string>
+    <string name="tabs">Tabs</string>
+</resources>

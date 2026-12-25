@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SF Surf</string>
+    <string name="hint">Buscar o introducir dirección</string>
+    <string name="new_tab">Nueva pestaña</string>
+    <string name="close_tab">Cerrar pestaña</string>
+    <string name="reload">Recargar</string>
+    <string name="back">Atrás</string>
+    <string name="forward">Adelante</string>
+    <string name="menu">Menú</string>
+    <string name="home">Inicio</string>
+    <string name="adblock_on">Bloqueo de anuncios y rastreadores: ACTIVADO</string>
+    <string name="adblock_off">Bloqueo de anuncios y rastreadores: DESACTIVADO</string>
+    <string name="language">Idioma</string>
+    <string name="about">Acerca de SF Surf</string>
+    <string name="share">Compartir página</string>
+    <string name="copy_link">Copiar enlace</string>
+    <string name="copied">Enlace copiado</string>
+    <string name="blocked_count">Anuncios/rastreadores bloqueados: %1$d</string>
+    <string name="ssl_error">Falló la conexión segura. Página no cargada.</string>
+    <string name="download_started">Descarga iniciada</string>
+    <string name="about_text">SF Surf para Android — primer prototipo.\nLigero, rápido, más seguro. Sin ánimo de lucro: sin anuncios, sin rastreo, sin venta de datos.\nDesarrollado por Fouad, desarrollador argelino.\nMotor: Android WebView (límite honesto: bloqueo por dominio, no 100%).</string>
+    <string name="search_hint">Buscar en la web</string>
+    <string name="welcome">Bienvenido a SF Surf</string>
+    <string name="welcome_sub">Ligero · Rápido · Más seguro — sin anuncios, sin rastreo</string>
+    <string name="tabs">Pestañas</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SF Surf</string>
+    <string name="hint">Rechercher ou saisir une adresse</string>
+    <string name="new_tab">Nouvel onglet</string>
+    <string name="close_tab">Fermer l\'onglet</string>
+    <string name="reload">Recharger</string>
+    <string name="back">Retour</string>
+    <string name="forward">Avancer</string>
+    <string name="menu">Menu</string>
+    <string name="home">Accueil</string>
+    <string name="adblock_on">Blocage pubs et traceurs : ACTIVÉ</string>
+    <string name="adblock_off">Blocage pubs et traceurs : DÉSACTIVÉ</string>
+    <string name="language">Langue</string>
+    <string name="about">À propos de SF Surf</string>
+    <string name="share">Partager la page</string>
+    <string name="copy_link">Copier le lien</string>
+    <string name="copied">Lien copié</string>
+    <string name="blocked_count">Pubs/traceurs bloqués : %1$d</string>
+    <string name="ssl_error">Connexion sécurisée échouée. Page non chargée.</string>
+    <string name="download_started">Téléchargement démarré</string>
+    <string name="about_text">SF Surf pour Android — premier prototype.\nLéger, rapide, plus sûr. Non lucratif : sans pubs, sans suivi, sans vente de données.\nDéveloppé par Fouad, développeur algérien.\nMoteur : Android WebView (limite honnête : blocage par domaine, pas 100 %).</string>
+    <string name="search_hint">Rechercher sur le web</string>
+    <string name="welcome">Bienvenue sur SF Surf</string>
+    <string name="welcome_sub">Léger · Rapide · Plus sûr — sans pubs, sans suivi</string>
+    <string name="tabs">Onglets</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SF Surf</string>
+    <string name="hint">ابحث أو أدخل عنواناً</string>
+    <string name="new_tab">علامة تبويب جديدة</string>
+    <string name="close_tab">إغلاق علامة التبويب</string>
+    <string name="reload">إعادة تحميل</string>
+    <string name="back">رجوع</string>
+    <string name="forward">تقدم</string>
+    <string name="menu">القائمة</string>
+    <string name="home">الرئيسية</string>
+    <string name="adblock_on">حظر الإعلانات والتتبع: مفعّل</string>
+    <string name="adblock_off">حظر الإعلانات والتتبع: متوقف</string>
+    <string name="language">اللغة</string>
+    <string name="about">حول SF Surf</string>
+    <string name="share">مشاركة الصفحة</string>
+    <string name="copy_link">نسخ الرابط</string>
+    <string name="copied">تم نسخ الرابط</string>
+    <string name="blocked_count">إعلانات/متعقبات محظورة: %1$d</string>
+    <string name="ssl_error">فشل الاتصال الآمن. لم تُحمّل الصفحة.</string>
+    <string name="download_started">بدأ التنزيل</string>
+    <string name="about_text">SF Surf لأندرويد — أول نموذج.\nخفيف، سريع، أكثر أماناً. غير ربحي: بلا إعلانات، بلا تتبع، بلا بيع بيانات.\nطوّره فؤاد، مطوّر جزائري.\nالمحرك: Android WebView (حد صادق: الحظر حسب النطاق، ليس 100%).</string>
+    <string name="search_hint">ابحث في الويب</string>
+    <string name="welcome">مرحباً بك في SF Surf</string>
+    <string name="welcome_sub">خفيف · سريع · أكثر أماناً — بلا إعلانات، بلا تتبع</string>
+    <string name="tabs">علامات التبويب</string>
+</resources>

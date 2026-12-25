@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SF Surf</string>
+    <string name="hint">Ara veya adres gir</string>
+    <string name="new_tab">Yeni sekme</string>
+    <string name="close_tab">Sekmeyi kapat</string>
+    <string name="reload">Yenile</string>
+    <string name="back">Geri</string>
+    <string name="forward">İleri</string>
+    <string name="menu">Menü</string>
+    <string name="home">Ana sayfa</string>
+    <string name="adblock_on">Reklam ve izleyici engelleme: AÇIK</string>
+    <string name="adblock_off">Reklam ve izleyici engelleme: KAPALI</string>
+    <string name="language">Dil</string>
+    <string name="about">SF Surf hakkında</string>
+    <string name="share">Sayfayı paylaş</string>
+    <string name="copy_link">Bağlantıyı kopyala</string>
+    <string name="copied">Bağlantı kopyalandı</string>
+    <string name="blocked_count">Engellenen reklam/izleyici: %1$d</string>
+    <string name="ssl_error">Güvenli bağlantı başarısız. Sayfa yüklenmedi.</string>
+    <string name="download_started">İndirme başladı</string>
+    <string name="about_text">Android için SF Surf — ilk prototip.\nHafif, hızlı, daha güvenli. Kâr amacı gütmez: reklam yok, izleme yok, veri satışı yok.\nCezayirli geliştirici Fouad tarafından geliştirildi.\nMotor: Android WebView (dürüst sınır: alan adı tabanlı engelleme, %100 değil).</string>
+    <string name="search_hint">Web\'de ara</string>
+    <string name="welcome">SF Surf\'e hoş geldiniz</string>
+    <string name="welcome_sub">Hafif · Hızlı · Daha güvenli — reklam yok, izleme yok</string>
+    <string name="tabs">Sekmeler</string>
+</resources>

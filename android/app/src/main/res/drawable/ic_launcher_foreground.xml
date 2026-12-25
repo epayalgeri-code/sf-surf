@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SF Surf: green S wave + red F bar, white background -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#0E7A3D" android:strokeWidth="9"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M72,34 C64,24 44,24 38,36 C32,48 46,52 56,55 C68,58 76,63 71,74 C66,86 44,87 35,76" />
+    <path android:strokeColor="#D7263D" android:strokeWidth="7"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M82,30 L82,80 M82,30 L96,30 M82,52 L93,52" />
+</vector>
