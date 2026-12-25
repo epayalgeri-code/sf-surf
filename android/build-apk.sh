@@ -9,7 +9,7 @@ JAR="$SDK/platforms/android-34/android.jar"
 KEYSTORE="${SF_ANDROID_KEYSTORE:?Set SF_ANDROID_KEYSTORE to your private keystore path}"
 KS_PASS="${SF_ANDROID_KS_PASS:?Set SF_ANDROID_KS_PASS}"
 KEY_PASS="${SF_ANDROID_KEY_PASS:-$KS_PASS}"
-OUT="SF-Surf-Android-0.1.0.apk"
+OUT="SF-Surf-Android-0.1.1.apk"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -18,7 +18,7 @@ mkdir -p "$WORK/res" "$WORK/gen" "$WORK/classes" "$WORK/dex"
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$WORK/gen" --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 1 --version-name 0.1.0 "$WORK/res.zip"
+  --version-code 2 --version-name 0.1.1 "$WORK/res.zip"
 javac -encoding UTF-8 -source 8 -target 8 -cp "$JAR" \
   -d "$WORK/classes" $(find "$WORK/gen" app/src/main/java -name '*.java')
 "$BT/d8" --lib "$JAR" --min-api 26 --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')

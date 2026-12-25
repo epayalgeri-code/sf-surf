@@ -24,4 +24,21 @@
     <string name="welcome">欢迎使用 SF Surf</string>
     <string name="welcome_sub">轻量 · 快速 · 更安全 — 无广告，无跟踪</string>
     <string name="tabs">标签页</string>
+    <string name="check_updates">检查更新</string>
+    <string name="update_available">有可用更新</string>
+    <string name="update_message">SF Surf %1$s 已发布。现在下载吗？未经您同意不会下载任何内容。</string>
+    <string name="update_download">下载</string>
+    <string name="update_later">稍后</string>
+    <string name="update_none">SF Surf 已是最新版本（%1$s）。</string>
+    <string name="update_error">无法检查更新。请检查网络后重试。</string>
+    <string name="update_downloading">正在下载更新…</string>
+    <string name="update_install_title">安装更新？</string>
+    <string name="update_install_message">SF Surf %1$s 已下载并验证。现在安装吗？</string>
+    <string name="update_install">安装</string>
+    <string name="update_allow_title">允许安装</string>
+    <string name="update_allow_message">Android 需要您允许 SF Surf 安装自己的更新。请为 SF Surf 允许“安装未知应用”，然后返回。</string>
+    <string name="update_allow_open">打开设置</string>
+    <string name="update_verify_failed">更新验证失败。文件已删除，未安装任何内容。</string>
+    <string name="update_install_failed">更新安装失败：%1$s</string>
+    <string name="update_installed">SF Surf 已更新。</string>
 </resources>

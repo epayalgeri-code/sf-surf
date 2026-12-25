@@ -24,4 +24,21 @@
     <string name="welcome">Bienvenue sur SF Surf</string>
     <string name="welcome_sub">Léger · Rapide · Plus sûr — sans pubs, sans suivi</string>
     <string name="tabs">Onglets</string>
+    <string name="check_updates">Vérifier les mises à jour</string>
+    <string name="update_available">Mise à jour disponible</string>
+    <string name="update_message">SF Surf %1$s est disponible. Le télécharger maintenant ? Rien ne se télécharge sans votre accord.</string>
+    <string name="update_download">Télécharger</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_none">SF Surf est à jour (%1$s).</string>
+    <string name="update_error">Impossible de vérifier les mises à jour. Vérifiez la connexion et réessayez.</string>
+    <string name="update_downloading">Téléchargement de la mise à jour…</string>
+    <string name="update_install_title">Installer la mise à jour ?</string>
+    <string name="update_install_message">SF Surf %1$s téléchargé et vérifié. L\'installer maintenant ?</string>
+    <string name="update_install">Installer</string>
+    <string name="update_allow_title">Autoriser l\'installation</string>
+    <string name="update_allow_message">Android a besoin de votre autorisation pour que SF Surf installe sa mise à jour. Autorisez « Installer des applications inconnues » pour SF Surf, puis revenez.</string>
+    <string name="update_allow_open">Ouvrir les réglages</string>
+    <string name="update_verify_failed">Échec de vérification de la mise à jour. Fichier supprimé, rien installé.</string>
+    <string name="update_install_failed">Échec d\'installation de la mise à jour : %1$s</string>
+    <string name="update_installed">SF Surf mis à jour.</string>
 </resources>

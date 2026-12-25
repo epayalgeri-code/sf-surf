@@ -6,14 +6,24 @@ import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
+import android.app.PendingIntent;
+import android.database.Cursor;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -40,7 +50,19 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +79,15 @@ public class MainActivity extends Activity {
     private static final int GREEN = 0xFF0E7A3D;
     private static final int RED = 0xFFD7263D;
     private static final String HOME = "about:sfhome";
+    // Automatic update (0.1.1): tiny manifest on our own GitHub repo only.
+    // One small HTTPS fetch, throttled; nothing downloads/installs without
+    // the user tapping OK. APK must match manifest SHA-256 AND our signing
+    // certificate before PackageInstaller ever sees it.
+    private static final String UPDATE_MANIFEST_URL =
+            "https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/update.json";
+    private static final String UPDATE_APK_PREFIX =
+            "https://raw.githubusercontent.com/epayalgeri-code/sf-surf/main/android/";
+    private static final long UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
     private static final String[] LANGS = {"ar", "fr", "en", "zh", "es", "de", "tr"};
     private static final String[] LANG_NAMES = {
             "العربية", "Français", "English", "简体中文", "Español", "Deutsch", "Türkçe"};
@@ -97,6 +128,8 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private Button backBtn, fwdBtn, reloadBtn;
     private SharedPreferences prefs;
+    private BroadcastReceiver downloadReceiver;
+    private boolean updateDialogShowing = false;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -126,6 +159,22 @@ public class MainActivity extends Activity {
             start = getIntent().getDataString();
         }
         newTab(start);
+        registerDownloadReceiver();
+        checkPendingUpdate();
+        maybeAutoCheckUpdates();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Returning from "install unknown apps" settings: re-offer install.
+        if (prefs != null && prefs.getBoolean("upd_await_allow", false)
+                && getPackageManager().canRequestPackageInstalls()) {
+            prefs.edit().putBoolean("upd_await_allow", false).apply();
+            String path = prefs.getString("upd_file", null);
+            String ver = prefs.getString("upd_version", "");
+            if (path != null && new File(path).exists()) promptInstall(new File(path), ver);
+        }
     }
 
     private int dp(int v) {
@@ -471,6 +520,7 @@ public class MainActivity extends Activity {
         menu.getMenu().add(0, 6, 5, R.string.share);
         menu.getMenu().add(0, 7, 6, R.string.copy_link);
         menu.getMenu().add(0, 8, 7, R.string.about);
+        menu.getMenu().add(0, 9, 8, R.string.check_updates);
         menu.setOnMenuItemClickListener(item -> {
             Tab t = cur();
             switch (item.getItemId()) {
@@ -499,6 +549,7 @@ public class MainActivity extends Activity {
                         Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show();
                     }
                     return true;
+                case 9: checkForUpdates(true); return true;
                 case 8:
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.about)
@@ -529,8 +580,316 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    // ---------- Automatic update check / download / install ----------
+
+    private int currentVersionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionCode;
+        } catch (Exception e) { return 0; }
+    }
+
+    private String currentVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) { return ""; }
+    }
+
+    private void maybeAutoCheckUpdates() {
+        long last = prefs.getLong("upd_last_check", 0);
+        if (System.currentTimeMillis() - last < UPDATE_CHECK_INTERVAL_MS) return;
+        checkForUpdates(false);
+    }
+
+    private void checkForUpdates(final boolean manual) {
+        prefs.edit().putLong("upd_last_check", System.currentTimeMillis()).apply();
+        new Thread(() -> {
+            String error = null;
+            JSONObject manifest = null;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(UPDATE_MANIFEST_URL).openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestProperty("User-Agent", "SF-Surf-Android");
+                conn.setRequestProperty("Accept", "application/json");
+                if (conn.getResponseCode() != 200) throw new Exception("HTTP " + conn.getResponseCode());
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                        conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    char[] buf = new char[2048];
+                    int n;
+                    while ((n = r.read(buf)) > 0) {
+                        sb.append(buf, 0, n);
+                        if (sb.length() > 16384) throw new Exception("manifest too large");
+                    }
+                }
+                manifest = new JSONObject(sb.toString());
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            final JSONObject m = manifest;
+            final String err = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (m == null) {
+                    if (manual) Toast.makeText(this, R.string.update_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                int code = m.optInt("versionCode", 0);
+                String name = m.optString("versionName", "");
+                String apkUrl = m.optString("apkUrl", "");
+                String sha = m.optString("sha256", "").toLowerCase(Locale.ROOT);
+                boolean urlOk = apkUrl.startsWith(UPDATE_APK_PREFIX) && apkUrl.endsWith(".apk")
+                        && !apkUrl.contains("..");
+                boolean shaOk = sha.matches("[0-9a-f]{64}");
+                if (code <= currentVersionCode()) {
+                    if (manual) Toast.makeText(this,
+                            getString(R.string.update_none, currentVersionName()),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!urlOk || !shaOk || name.isEmpty()) {
+                    if (manual) Toast.makeText(this, R.string.update_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!manual && prefs.getInt("upd_dismissed", 0) == code) return;
+                if (updateDialogShowing) return;
+                updateDialogShowing = true;
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.update_available)
+                        .setMessage(getString(R.string.update_message, name))
+                        .setPositiveButton(R.string.update_download, (d, w) -> {
+                            updateDialogShowing = false;
+                            startUpdateDownload(apkUrl, sha, name, code);
+                        })
+                        .setNegativeButton(R.string.update_later, (d, w) -> {
+                            updateDialogShowing = false;
+                            prefs.edit().putInt("upd_dismissed", code).apply();
+                        })
+                        .setOnCancelListener(d -> updateDialogShowing = false)
+                        .show();
+            });
+        }).start();
+    }
+
+    private void startUpdateDownload(String apkUrl, String sha, String name, int code) {
+        try {
+            String fileName = "SF-Surf-Android-" + name + ".apk";
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir != null) {
+                File old = new File(dir, fileName);
+                if (old.exists()) old.delete();
+            }
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(apkUrl));
+            r.setMimeType("application/vnd.android.package-archive");
+            r.setTitle("SF Surf " + name);
+            r.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, fileName);
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            long id = dm.enqueue(r);
+            prefs.edit().putLong("upd_download_id", id)
+                    .putString("upd_sha256", sha)
+                    .putString("upd_version", name)
+                    .putInt("upd_code", code)
+                    .putString("upd_file_name", fileName).apply();
+            Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.update_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void registerDownloadReceiver() {
+        downloadReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent intent) {
+                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (id >= 0 && id == prefs.getLong("upd_download_id", -2)) {
+                    verifyDownloadedUpdate();
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(downloadReceiver, f);
+        }
+    }
+
+    private void checkPendingUpdate() {
+        long id = prefs.getLong("upd_download_id", -1);
+        if (id < 0) return;
+        DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        try (Cursor cur = dm.query(new DownloadManager.Query().setFilterById(id))) {
+            if (cur != null && cur.moveToFirst()) {
+                int status = cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                if (status == DownloadManager.STATUS_SUCCESSFUL) verifyDownloadedUpdate();
+                else if (status == DownloadManager.STATUS_FAILED) clearPendingUpdate();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void clearPendingUpdate() {
+        prefs.edit().remove("upd_download_id").remove("upd_sha256")
+                .remove("upd_file").remove("upd_await_allow").apply();
+    }
+
+    private void verifyDownloadedUpdate() {
+        final String expectedSha = prefs.getString("upd_sha256", "");
+        final String name = prefs.getString("upd_version", "");
+        final String fileName = prefs.getString("upd_file_name", "");
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null || fileName.isEmpty()) return;
+        final File apk = new File(dir, fileName);
+        new Thread(() -> {
+            boolean ok = apk.exists() && expectedSha.equals(sha256OfFile(apk))
+                    && isOurSignedPackage(apk);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!ok) {
+                    if (apk.exists()) apk.delete();
+                    clearPendingUpdate();
+                    Toast.makeText(this, R.string.update_verify_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                prefs.edit().putString("upd_file", apk.getAbsolutePath()).apply();
+                promptInstall(apk, name);
+            });
+        }).start();
+    }
+
+    private String sha256OfFile(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            return toHex(md.digest());
+        } catch (Exception e) { return ""; }
+    }
+
+    private String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) sb.append(String.format(Locale.ROOT, "%02x", b));
+        return sb.toString();
+    }
+
+    private String certDigest(Signature sig) {
+        try {
+            return toHex(MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()));
+        } catch (Exception e) { return ""; }
+    }
+
+    private List<String> signerDigests(PackageInfo pi) {
+        List<String> out = new ArrayList<>();
+        if (pi == null) return out;
+        try {
+            if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
+                for (Signature s : pi.signingInfo.getApkContentsSigners()) out.add(certDigest(s));
+            } else if (pi.signatures != null) {
+                for (Signature s : pi.signatures) out.add(certDigest(s));
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private boolean isOurSignedPackage(File apk) {
+        try {
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+            PackageManager pm = getPackageManager();
+            PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            if (archive == null || !getPackageName().equals(archive.packageName)) return false;
+            if (archive.versionCode <= currentVersionCode()) return false;
+            PackageInfo mine = pm.getPackageInfo(getPackageName(), flags);
+            List<String> mineDigests = signerDigests(mine);
+            List<String> archiveDigests = signerDigests(archive);
+            return !mineDigests.isEmpty() && mineDigests.equals(archiveDigests);
+        } catch (Exception e) { return false; }
+    }
+
+    private void promptInstall(final File apk, final String name) {
+        if (updateDialogShowing) return;
+        updateDialogShowing = true;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.update_install_title)
+                .setMessage(getString(R.string.update_install_message, name))
+                .setPositiveButton(R.string.update_install, (d, w) -> {
+                    updateDialogShowing = false;
+                    installUpdate(apk);
+                })
+                .setNegativeButton(R.string.update_later, (d, w) -> updateDialogShowing = false)
+                .setOnCancelListener(d -> updateDialogShowing = false)
+                .show();
+    }
+
+    private void installUpdate(File apk) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            prefs.edit().putBoolean("upd_await_allow", true)
+                    .putString("upd_file", apk.getAbsolutePath()).apply();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.update_allow_title)
+                    .setMessage(R.string.update_allow_message)
+                    .setPositiveButton(R.string.update_allow_open, (d, w) -> {
+                        try {
+                            startActivity(new Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception ignored) { }
+                    })
+                    .setNegativeButton(R.string.update_later, null)
+                    .show();
+            return;
+        }
+        new Thread(() -> {
+            String failure = null;
+            PackageInstaller.Session session = null;
+            try {
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                        PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(getPackageName());
+                int sessionId = installer.createSession(params);
+                session = installer.openSession(sessionId);
+                try (OutputStream out = session.openWrite("sf-surf-update", 0, apk.length());
+                     InputStream in = new FileInputStream(apk)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    session.fsync(out);
+                }
+                Intent statusIntent = new Intent(this, UpdateInstallReceiver.class);
+                statusIntent.setAction("com.sfsurf.browser.UPDATE_INSTALL_STATUS");
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                        | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                PendingIntent pi = PendingIntent.getBroadcast(this, sessionId, statusIntent, flags);
+                clearPendingUpdate();
+                session.commit(pi.getIntentSender());
+            } catch (Exception e) {
+                failure = String.valueOf(e.getMessage());
+                if (session != null) {
+                    try { session.abandon(); } catch (Exception ignored) { }
+                }
+            }
+            final String fail = failure;
+            if (fail != null) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        getString(R.string.update_install_failed, fail),
+                        Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
     @Override
     protected void onDestroy() {
+        if (downloadReceiver != null) {
+            try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) { }
+        }
         for (Tab t : tabs) t.web.destroy();
         super.onDestroy();
     }

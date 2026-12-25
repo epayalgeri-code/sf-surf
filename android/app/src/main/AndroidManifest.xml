@@ -2,9 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.sfsurf.browser">
 
-    <!-- Only permission: internet. No location, camera, mic, contacts, storage. -->
+    <!-- Permissions: internet + install own verified update only.
+         No location, camera, mic, contacts, storage. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ask Android to install SF Surf updates (user confirms in Android UI;
+         also needs per-app "install unknown apps" allowed by the user). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="@string/app_name"
@@ -31,5 +35,12 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sfsurf.browser.UPDATE_INSTALL_STATUS" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

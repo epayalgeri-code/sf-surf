@@ -24,4 +24,21 @@
     <string name="welcome">Willkommen bei SF Surf</string>
     <string name="welcome_sub">Leicht · Schnell · Sicherer — keine Werbung, kein Tracking</string>
     <string name="tabs">Tabs</string>
+    <string name="check_updates">Nach Updates suchen</string>
+    <string name="update_available">Update verfügbar</string>
+    <string name="update_message">SF Surf %1$s ist verfügbar. Jetzt herunterladen? Ohne Ihr OK wird nichts heruntergeladen.</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_later">Später</string>
+    <string name="update_none">SF Surf ist aktuell (%1$s).</string>
+    <string name="update_error">Update-Prüfung fehlgeschlagen. Verbindung prüfen und erneut versuchen.</string>
+    <string name="update_downloading">Update wird heruntergeladen…</string>
+    <string name="update_install_title">Update installieren?</string>
+    <string name="update_install_message">SF Surf %1$s heruntergeladen und geprüft. Jetzt installieren?</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_allow_title">Installation erlauben</string>
+    <string name="update_allow_message">Android braucht Ihre Erlaubnis, damit SF Surf sein Update installieren darf. Erlauben Sie „Unbekannte Apps installieren“ für SF Surf und kommen Sie zurück.</string>
+    <string name="update_allow_open">Einstellungen öffnen</string>
+    <string name="update_verify_failed">Update-Prüfung fehlgeschlagen. Datei gelöscht, nichts installiert.</string>
+    <string name="update_install_failed">Update-Installation fehlgeschlagen: %1$s</string>
+    <string name="update_installed">SF Surf aktualisiert.</string>
 </resources>

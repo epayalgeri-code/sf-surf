@@ -24,4 +24,21 @@
     <string name="welcome">مرحباً بك في SF Surf</string>
     <string name="welcome_sub">خفيف · سريع · أكثر أماناً — بلا إعلانات، بلا تتبع</string>
     <string name="tabs">علامات التبويب</string>
+    <string name="check_updates">التحقق من التحديثات</string>
+    <string name="update_available">تحديث متوفر</string>
+    <string name="update_message">SF Surf %1$s متوفر. تنزّله الآن؟ لا شيء يُنزَّل بدون موافقتك.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقاً</string>
+    <string name="update_none">SF Surf محدّث (%1$s).</string>
+    <string name="update_error">تعذّر التحقق من التحديثات. تحقق من الاتصال وحاول مجدداً.</string>
+    <string name="update_downloading">جارٍ تنزيل التحديث…</string>
+    <string name="update_install_title">تثبيت التحديث؟</string>
+    <string name="update_install_message">تم تنزيل SF Surf %1$s والتحقق منه. تثبّته الآن؟</string>
+    <string name="update_install">تثبيت</string>
+    <string name="update_allow_title">السماح بالتثبيت</string>
+    <string name="update_allow_message">أندرويد يحتاج إذنك لكي يثبّت SF Surf تحديثه. اسمح بـ«تثبيت التطبيقات غير المعروفة» لـ SF Surf ثم ارجع.</string>
+    <string name="update_allow_open">فتح الإعدادات</string>
+    <string name="update_verify_failed">فشل التحقق من التحديث. حُذف الملف ولم يُثبَّت شيء.</string>
+    <string name="update_install_failed">فشل تثبيت التحديث: %1$s</string>
+    <string name="update_installed">تم تحديث SF Surf.</string>
 </resources>

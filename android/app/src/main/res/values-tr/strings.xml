@@ -24,4 +24,21 @@
     <string name="welcome">SF Surf\'e hoş geldiniz</string>
     <string name="welcome_sub">Hafif · Hızlı · Daha güvenli — reklam yok, izleme yok</string>
     <string name="tabs">Sekmeler</string>
+    <string name="check_updates">Güncellemeleri denetle</string>
+    <string name="update_available">Güncelleme var</string>
+    <string name="update_message">SF Surf %1$s kullanılabilir. Şimdi indirilsin mi? Onayınız olmadan hiçbir şey indirilmez.</string>
+    <string name="update_download">İndir</string>
+    <string name="update_later">Sonra</string>
+    <string name="update_none">SF Surf güncel (%1$s).</string>
+    <string name="update_error">Güncellemeler denetlenemedi. Bağlantıyı kontrol edip tekrar deneyin.</string>
+    <string name="update_downloading">Güncelleme indiriliyor…</string>
+    <string name="update_install_title">Güncelleme kurulsun mu?</string>
+    <string name="update_install_message">SF Surf %1$s indirildi ve doğrulandı. Şimdi kurulsun mu?</string>
+    <string name="update_install">Kur</string>
+    <string name="update_allow_title">Kuruluma izin ver</string>
+    <string name="update_allow_message">Android, SF Surf\'un kendi güncellemesini kurması için izninize ihtiyaç duyar. SF Surf için “Bilinmeyen uygulamaları kur”a izin verip geri dönün.</string>
+    <string name="update_allow_open">Ayarları aç</string>
+    <string name="update_verify_failed">Güncelleme doğrulaması başarısız. Dosya silindi, hiçbir şey kurulmadı.</string>
+    <string name="update_install_failed">Güncelleme kurulumu başarısız: %1$s</string>
+    <string name="update_installed">SF Surf güncellendi.</string>
 </resources>
