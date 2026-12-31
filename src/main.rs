@@ -227,10 +227,13 @@ window.__extSet=(id,v)=>{v?on.add(id):on.delete(id);apply()};
 if(document.readyState=='loading')addEventListener('DOMContentLoaded',apply);else apply();
 })();
 "#;
+// 0.1.47: Alt+Left رجوع وAlt+Right تقدّم (نفس أزرار الشريط)، من الصفحة
+// ولا الشريط. خفيف: بلا واجهة جديدة وبلا نصوص جديدة. (0.1.46 ما تنشرتش:
+// كانت تجربة محلية مؤرشفة ما تنشرتش، تخطيناها باش ما يختلطش الأمر.)
 // 0.1.45 أساسيات لوحة المفاتيح: Ctrl+R/F5 تحديث، Ctrl+Tab وCtrl+PageDown
 // التبويب الجاي، Ctrl+Shift+Tab وCtrl+PageUp اللي قبلو، Ctrl+1..9 قفز
 // مباشر (9 = آخر تبويب). خفيف: بلا واجهة جديدة وبلا نصوص جديدة.
-const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted)return;if(e.key=='F5'&&!e.altKey){e.preventDefault();window.ipc.postMessage('reload');return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='d'&&!e.shiftKey?'favtoggle':k=='f'?'findopen':k=='r'?'reload':k=='tab'?(e.shiftKey?'prevtab':'nexttab'):k=='pagedown'?'nexttab':k=='pageup'?'prevtab':(k>='1'&&k<='9')?'selnum|'+k:(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
+const KEYS: &str = "addEventListener('keydown',e=>{if(!e.isTrusted)return;if(e.key=='F5'&&!e.altKey){e.preventDefault();window.ipc.postMessage('reload');return}if(e.altKey&&!e.ctrlKey&&(e.key=='ArrowLeft'||e.key=='ArrowRight')){e.preventDefault();window.ipc.postMessage(e.key=='ArrowLeft'?'back':'fwd');return}if(!e.ctrlKey)return;const k=e.key.toLowerCase(),c=k=='t'?(e.shiftKey?'reopen':'new'):k=='w'?'close':k=='n'&&e.shiftKey?'newpriv':k=='l'?'focus':k=='d'&&!e.shiftKey?'favtoggle':k=='f'?'findopen':k=='r'?'reload':k=='tab'?(e.shiftKey?'prevtab':'nexttab'):k=='pagedown'?'nexttab':k=='pageup'?'prevtab':(k>='1'&&k<='9')?'selnum|'+k:(k=='='||k=='+')?'zoomin':k=='-'?'zoomout':k=='0'?'zoomreset':null;if(c){e.preventDefault();window.ipc.postMessage(c)}},true)";
 
 const PIP: &str = "(async()=>{try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}const vs=[...document.querySelectorAll('video')].filter(v=>v.readyState>0);vs.sort((a,b)=>((b.paused?0:1e12)+b.clientWidth*b.clientHeight)-((a.paused?0:1e12)+a.clientWidth*a.clientHeight));const v=vs[0];if(!v)return;v.removeAttribute('disablepictureinpicture');v.disablePictureInPicture=false;await v.requestPictureInPicture()}catch(e){}})()";
 fn rect(w: &Window, x: f64, y: f64) -> Rect {
@@ -1094,7 +1097,7 @@ fn tab(w: &Window, ctx: &mut WebContext, p: &EventLoopProxy<Ev>, id: u32, url: &
             // Les sites ne peuvent envoyer que ces commandes ; open/search sont
             // restreints (page d'accueil) et revalidés dans la boucle.
             let m = r.body().as_str();
-            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "favtoggle", "zoomin", "zoomout", "zoomreset", "errretry", "errhome", "reload", "nexttab", "prevtab"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") || m.starts_with("selnum|") {
+            if is_settings || ["new", "newpriv", "close", "reopen", "focus", "findopen", "favtoggle", "zoomin", "zoomout", "zoomreset", "errretry", "errhome", "reload", "nexttab", "prevtab", "back", "fwd"].contains(&m) || m.starts_with("open|https://") || m.starts_with("search|") || m.starts_with("adlearn|") || m.starts_with("selnum|") {
                 let _ = a.send_event(Ev::Cmd(r.body().clone()));
             }
         })
